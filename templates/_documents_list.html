@@ -1,0 +1,19 @@
+<section class="document-list" aria-labelledby="documents-heading">
+    <h3 id="documents-heading">Attached Documents</h3>
+    {% if documents %}
+    <ul class="documents-items">
+        {% for doc in documents %}
+        <li class="document-row">
+            <span class="document-name">{{ doc.original_filename }}</span>
+            <span class="document-meta">Uploaded {{ doc.uploaded_at }}</span>
+            <span class="document-actions">
+                <a href="/documents/{{ doc.id }}" target="_blank" rel="noopener">View</a>
+                <a href="/documents/{{ doc.id }}?download=1">Download</a>
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-documents">No documents attached yet.</p>
+    {% endif %}
+</section>
