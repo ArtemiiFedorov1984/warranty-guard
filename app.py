@@ -1,6 +1,8 @@
+import math
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from database import init_db
 
 from flask import Flask, render_template, request, redirect, url_for
 from database import create_purchase, list_purchases
@@ -12,6 +14,11 @@ app.config["UPLOAD_FOLDER"] = str(ROOT / "uploads")
 
 (ROOT / "instance").mkdir(exist_ok=True)
 (ROOT / "uploads").mkdir(exist_ok=True)
+
+# Create the tables on startup so a fresh clone works. Safe to repeat
+# (CREATE TABLE IF NOT EXISTS). Tests point database.DATABASE_PATH at a
+# temporary file and call init_db() themselves.
+init_db()
 
 
 @app.get("/health")
@@ -33,6 +40,19 @@ def dashboard():
 def add_item():
     return render_template("add_item.html")
 
+def invalid_form(message):
+    """Show the add form again with the error and the submitted values."""
+    return render_template(
+        "add_item.html", error=message, form=request.form
+    ), 400
+
+
+def warranty_end_is_representable(start, months):
+    """False if start + months would pass the last supported date (9999-12)."""
+    end_month_index = start.year * 12 + (start.month - 1) + months
+    return end_month_index <= date.max.year * 12 + 11
+
+
 @app.post("/items")
 def save_item():
     name = request.form.get("name", "").strip()
@@ -50,19 +70,22 @@ def save_item():
     }
 
     if not name or len(name) > 100:
-        return "Invalid product name", 400
+        return invalid_form("Invalid product name")
 
     if category not in allowed_categories:
-        return "Invalid category", 400
+        return invalid_form("Invalid category")
 
     try:
-        date.fromisoformat(purchase_date)
+        parsed_date = date.fromisoformat(purchase_date)
         warranty_months = int(warranty_raw)
     except ValueError:
-        return "Invalid purchase date or warranty duration", 400
+        return invalid_form("Invalid purchase date or warranty duration")
 
     if warranty_months <= 0:
-        return "Warranty duration must be positive", 400
+        return invalid_form("Warranty duration must be positive")
+
+    if not warranty_end_is_representable(parsed_date, warranty_months):
+        return invalid_form("Warranty duration is too long for this purchase date")
 
     price = None
 
@@ -70,27 +93,31 @@ def save_item():
         try:
             price_value = Decimal(price_raw)
         except InvalidOperation:
-            return "Invalid price", 400
+            return invalid_form("Invalid price")
 
         if not price_value.is_finite() or price_value < 0:
-            return "Invalid price", 400
+            return invalid_form("Invalid price")
 
         price = float(price_value)
+
+        if not math.isfinite(price):
+            return invalid_form("Invalid price")
 
     data = {
         "name": name,
         "category": category,
         "brand": request.form.get("brand", "").strip() or None,
         "model": request.form.get("model", "").strip() or None,
-        "purchase_date": purchase_date,
+        "purchase_date": parsed_date.isoformat(),
         "warranty_months": warranty_months,
         "retailer": request.form.get("retailer", "").strip() or None,
         "price": price,
     }
 
-    create_purchase(data)
+    new_id = create_purchase(data)
 
-    return redirect(url_for("dashboard"))
+    # URL from the shared route contract; the details route is in PR #4.
+    return redirect(f"/items/{new_id}")
 
 
 

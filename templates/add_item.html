@@ -4,6 +4,7 @@
 {% block title %}Add Item - Warranty Guard{% endblock %}
 
 {% block content %}
+{% set values = form or {} %}
 
 <section class="page-header">
     <div>
@@ -14,44 +15,51 @@
     </div>
 </section>
 
+{% if error %}
+<div class="form-error" role="alert"
+     style="background: var(--expired-bg); color: var(--expired-text); padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">
+    {{ error }}
+</div>
+{% endif %}
+
 <form action="/items" method="POST" class="purchase-form">
-    
+
     <label for="name">Product Name *</label>
     <input type="text" id="name" name="name"
-           maxlength="100" required>
+           maxlength="100" required value="{{ values.get('name', '') }}">
 
     <label for="category">Category *</label>
     <select id="category" name="category" required>
         <option value="">Select category</option>
-        <option value="Electronics">Electronics</option>
-        <option value="Home Appliances">Home Appliances</option>
-        <option value="Computer Components">Computer Components</option>
-        <option value="Musical Instruments">Musical Instruments</option>
-        <option value="Other">Other</option>
+        <option value="Electronics" {{ 'selected' if values.get('category') == 'Electronics' }}>Electronics</option>
+        <option value="Home Appliances" {{ 'selected' if values.get('category') == 'Home Appliances' }}>Home Appliances</option>
+        <option value="Computer Components" {{ 'selected' if values.get('category') == 'Computer Components' }}>Computer Components</option>
+        <option value="Musical Instruments" {{ 'selected' if values.get('category') == 'Musical Instruments' }}>Musical Instruments</option>
+        <option value="Other" {{ 'selected' if values.get('category') == 'Other' }}>Other</option>
     </select>
 
     <label for="brand">Brand</label>
-    <input type="text" id="brand" name="brand">
+    <input type="text" id="brand" name="brand" value="{{ values.get('brand', '') }}">
 
     <label for="model">Model</label>
-    <input type="text" id="model" name="model">
+    <input type="text" id="model" name="model" value="{{ values.get('model', '') }}">
 
     <label for="purchase_date">Purchase Date *</label>
     <input type="date" id="purchase_date"
-           name="purchase_date" required>
+           name="purchase_date" required value="{{ values.get('purchase_date', '') }}">
 
     <label for="warranty_months">
         Warranty Duration (months) *
     </label>
     <input type="number" id="warranty_months"
-           name="warranty_months" min="1" step="1" required>
+           name="warranty_months" min="1" step="1" required value="{{ values.get('warranty_months', '') }}">
 
     <label for="retailer">Retailer</label>
-    <input type="text" id="retailer" name="retailer">
+    <input type="text" id="retailer" name="retailer" value="{{ values.get('retailer', '') }}">
 
     <label for="price">Price</label>
     <input type="number" id="price"
-           name="price" min="0" step="0.01">
+           name="price" min="0" step="0.01" value="{{ values.get('price', '') }}">
 
     <div class="form-actions">
         <a href="/" class="btn">Cancel</a>
