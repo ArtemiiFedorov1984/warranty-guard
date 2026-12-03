@@ -1,6 +1,9 @@
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from flask import Flask, render_template
 
+from flask import Flask, render_template, request, redirect, url_for
+from database import create_purchase, list_purchases
 ROOT = Path(__file__).resolve().parent
 
 app = Flask(__name__)
@@ -18,7 +21,77 @@ def health():
 
 @app.get("/")
 def dashboard():
-    return render_template("index.html", purchases=[])
+    purchases = list_purchases()
+
+    return render_template(
+        "index.html",
+        purchases=purchases
+    )
+
+
+@app.get("/items/new")
+def add_item():
+    return render_template("add_item.html")
+
+@app.post("/items")
+def save_item():
+    name = request.form.get("name", "").strip()
+    category = request.form.get("category", "").strip()
+    purchase_date = request.form.get("purchase_date", "").strip()
+    warranty_raw = request.form.get("warranty_months", "").strip()
+    price_raw = request.form.get("price", "").strip()
+
+    allowed_categories = {
+        "Electronics",
+        "Home Appliances",
+        "Computer Components",
+        "Musical Instruments",
+        "Other",
+    }
+
+    if not name or len(name) > 100:
+        return "Invalid product name", 400
+
+    if category not in allowed_categories:
+        return "Invalid category", 400
+
+    try:
+        date.fromisoformat(purchase_date)
+        warranty_months = int(warranty_raw)
+    except ValueError:
+        return "Invalid purchase date or warranty duration", 400
+
+    if warranty_months <= 0:
+        return "Warranty duration must be positive", 400
+
+    price = None
+
+    if price_raw:
+        try:
+            price_value = Decimal(price_raw)
+        except InvalidOperation:
+            return "Invalid price", 400
+
+        if not price_value.is_finite() or price_value < 0:
+            return "Invalid price", 400
+
+        price = float(price_value)
+
+    data = {
+        "name": name,
+        "category": category,
+        "brand": request.form.get("brand", "").strip() or None,
+        "model": request.form.get("model", "").strip() or None,
+        "purchase_date": purchase_date,
+        "warranty_months": warranty_months,
+        "retailer": request.form.get("retailer", "").strip() or None,
+        "price": price,
+    }
+
+    create_purchase(data)
+
+    return redirect(url_for("dashboard"))
+
 
 
 if __name__ == "__main__":
