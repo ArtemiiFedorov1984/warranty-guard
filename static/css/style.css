@@ -271,3 +271,61 @@ body {
     gap: 12px;
     margin-top: 20px;
 }
+
+
+/* Item Details Page */
+
+.purchase-card.item-details {
+    display: block;
+    padding: 28px;
+    margin: 20px 0;
+}
+
+.purchase-card.item-details h2 {
+    margin: 0 0 22px;
+}
+
+/* Purchase information grid */
+
+.details-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+}
+
+.details-list > div {
+    display: block;
+    min-width: 0;
+    padding: 16px;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+}
+
+.details-list dt {
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.details-list dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: #111827;
+    overflow-wrap: anywhere;
+}
+
+/* Responsive layout */
+
+@media (max-width: 640px) {
+    .details-list {
+        grid-template-columns: 1fr;
+    }
+
+    .purchase-card.item-details {
+        padding: 18px;
+    }
+}
