@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warranty Guard</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 960px; margin: 3rem auto; padding: 0 1rem; color: #1f2937; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: .8rem; text-align: left; border-bottom: 1px solid #e5e7eb; }
+        th { background: #f8fafc; }
+        .status { display: inline-block; padding: .25rem .65rem; border-radius: 999px; font-weight: 600; }
+        .active { color: #166534; background: #dcfce7; }
+        .expired { color: #991b1b; background: #fee2e2; }
+        .empty { padding: 1rem; background: #f8fafc; border-radius: .5rem; }
+    </style>
+</head>
+<body>
+    <h1>Warranty Guard</h1>
+
+    <p>Track your purchases and see when each warranty expires.</p>
+
+    <h2>My Purchases</h2>
+    {% if purchases %}
+    <table>
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Purchase date</th>
+                <th>Warranty</th>
+                <th>Expiration date</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for purchase in purchases %}
+            <tr>
+                <td>{{ purchase.name }}{% if purchase.brand %}<br><small>{{ purchase.brand }}{% if purchase.model %} · {{ purchase.model }}{% endif %}</small>{% endif %}</td>
+                <td>{{ purchase.purchase_date }}</td>
+                <td>{{ purchase.warranty_months }} months</td>
+                <td>{{ purchase.expiration_date }}</td>
+                <td><span class="status {{ purchase.warranty_status|lower }}">{{ purchase.warranty_status }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No purchases have been added yet.</p>
+    {% endif %}
+</body>
+</html>
