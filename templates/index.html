@@ -1,16 +1,42 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Warranty Guard</title>
-</head>
-<body>
-    <h1>Warranty Guard</h1>
+{% extends "base.html" %}
 
-    <p>Welcome to your personal warranty manager.</p>
+{% block title %}My Purchases - Warranty Guard{% endblock %}
 
-    <h2>My Purchases</h2>
-    <p>No purchases have been added yet.</p>
-</body>
-</html>
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1>My Purchases</h1>
+        <p class="subtitle">Manage saved items, receipts, and upcoming warranty expiration dates.</p>
+    </div>
+    <a href="/items/new" class="btn btn-primary">+ Add Item</a>
+</section>
+
+{% if purchases %}
+<div class="purchase-list">
+    {% for item in purchases %}
+    <article class="purchase-card">
+        <div class="purchase-info">
+            <h2><a href="/items/{{ item.id }}">{{ item.name }}</a></h2>
+            <p class="meta">{{ item.category }} &bull; Purchased {{ item.purchase_date }}</p>
+        </div>
+        {% if item.expiration_date or item.status %}
+        <div class="purchase-status">
+            {% if item.expiration_date %}
+            <span class="expiry-date">Expires {{ item.expiration_date }}</span>
+            {% endif %}
+            {% if item.status %}
+            <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{{ item.status }}</span>
+            {% endif %}
+        </div>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <h2>No purchases yet</h2>
+    <p>Your saved items and calculated warranty expiration dates will appear here.</p>
+    <a href="/items/new" class="btn btn-primary">+ Add Your First Item</a>
+</div>
+{% endif %}
+{% endblock %}

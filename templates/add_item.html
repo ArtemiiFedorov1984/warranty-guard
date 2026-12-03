@@ -1,0 +1,65 @@
+
+{% extends "base.html" %}
+
+{% block title %}Add Item - Warranty Guard{% endblock %}
+
+{% block content %}
+
+<section class="page-header">
+    <div>
+        <h1>Add Purchased Item</h1>
+        <p class="subtitle">
+            Enter your purchase information.
+        </p>
+    </div>
+</section>
+
+<form action="/items" method="POST" class="purchase-form">
+    
+    <label for="name">Product Name *</label>
+    <input type="text" id="name" name="name"
+           maxlength="100" required>
+
+    <label for="category">Category *</label>
+    <select id="category" name="category" required>
+        <option value="">Select category</option>
+        <option value="Electronics">Electronics</option>
+        <option value="Home Appliances">Home Appliances</option>
+        <option value="Computer Components">Computer Components</option>
+        <option value="Musical Instruments">Musical Instruments</option>
+        <option value="Other">Other</option>
+    </select>
+
+    <label for="brand">Brand</label>
+    <input type="text" id="brand" name="brand">
+
+    <label for="model">Model</label>
+    <input type="text" id="model" name="model">
+
+    <label for="purchase_date">Purchase Date *</label>
+    <input type="date" id="purchase_date"
+           name="purchase_date" required>
+
+    <label for="warranty_months">
+        Warranty Duration (months) *
+    </label>
+    <input type="number" id="warranty_months"
+           name="warranty_months" min="1" step="1" required>
+
+    <label for="retailer">Retailer</label>
+    <input type="text" id="retailer" name="retailer">
+
+    <label for="price">Price</label>
+    <input type="number" id="price"
+           name="price" min="0" step="0.01">
+
+    <div class="form-actions">
+        <a href="/" class="btn">Cancel</a>
+        <button type="submit" class="btn btn-primary">
+            Save Item
+        </button>
+    </div>
+
+</form>
+
+{% endblock %}

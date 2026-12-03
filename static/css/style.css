@@ -225,3 +225,49 @@ body {
         width: 100%;
     }
 }
+
+
+/* Add Purchased Item Form */
+
+.purchase-form {
+    max-width: 720px;
+    margin-top: 24px;
+    padding: 30px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.purchase-form label {
+    font-weight: 600;
+    color: #1f2937;
+    margin-top: 6px;
+}
+
+.purchase-form input,
+.purchase-form select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+    box-sizing: border-box;
+}
+
+.purchase-form input:focus,
+.purchase-form select:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+}
+
+.purchase-form .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+}
