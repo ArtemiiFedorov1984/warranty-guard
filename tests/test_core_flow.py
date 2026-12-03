@@ -1,0 +1,170 @@
+"""Core-flow integration tests for Warranty Guard (SCRUM-30).
+
+Tests the currently merged core components without modifying shared application
+files owned by Developers 1-4. Uses isolated temporary SQLite files via
+``monkeypatch`` so ``instance/`` is never touched.
+
+Note: Full HTTP purchase-creation, detail-page, and warranty-calculation tests
+can be added here once SCRUM-28 (purchase routes), SCRUM-20/21 (warranty.py),
+and SCRUM-29 (integration/core-flow) are merged into ``main``.
+"""
+
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+
+import pytest
+
+from app import app
+import database
+
+
+@pytest.fixture
+def isolated_db(tmp_path, monkeypatch):
+    """Point database helpers to a fresh temporary SQLite database."""
+    db_path = tmp_path / "core_flow_test.sqlite3"
+    monkeypatch.setattr(database, "DATABASE_PATH", db_path)
+    database.init_db()
+    return db_path
+
+
+@pytest.fixture
+def client(isolated_db):
+    """Return a Flask test client backed by an isolated database."""
+    app.config["TESTING"] = True
+    with app.test_client() as test_client:
+        yield test_client
+
+
+def test_app_health_and_configuration(client):
+    """Health check and upload limits match the shared app contract."""
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "ok"}
+
+    assert app.config["MAX_CONTENT_LENGTH"] == 5 * 1024 * 1024
+    assert Path(app.config["UPLOAD_FOLDER"]).name == "uploads"
+
+
+def test_dashboard_route_renders_app_shell(client):
+    """Dashboard endpoint responds 200 with Warranty Guard page content."""
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"Warranty Guard" in response.data
+    assert b"My Purchases" in response.data
+
+
+def test_core_purchase_lifecycle(isolated_db):
+    """Purchases can be created, listed newest-first, and fetched by id."""
+    assert database.list_purchases() == []
+
+    first_id = database.create_purchase(
+        {
+            "name": "Wireless Mouse",
+            "category": "Electronics",
+            "brand": "Logitech",
+            "model": "MX Master 3S",
+            "purchase_date": "2026-01-15",
+            "warranty_months": 24,
+            "retailer": "TechStore",
+            "price": 99.99,
+        }
+    )
+    second_id = database.create_purchase(
+        {
+            "name": "Coffee Grinder",
+            "category": "Appliances",
+            "purchase_date": "2026-06-01",
+            "warranty_months": 12,
+        }
+    )
+
+    purchases = database.list_purchases()
+    assert [item["id"] for item in purchases] == [second_id, first_id]
+
+    first = database.get_purchase(first_id)
+    assert first is not None
+    assert first["name"] == "Wireless Mouse"
+    assert first["brand"] == "Logitech"
+    assert first["price"] == 99.99
+
+    second = database.get_purchase(second_id)
+    assert second is not None
+    assert second["brand"] is None
+    assert second["price"] is None
+
+    assert database.get_purchase(99999) is None
+
+
+@pytest.mark.parametrize(
+    "invalid_payload",
+    [
+        {"name": "Item", "category": "Tech", "purchase_date": "2026-01-01", "warranty_months": 0},
+        {"name": "Item", "category": "Tech", "purchase_date": "2026-01-01", "warranty_months": -6},
+        {"category": "Tech", "purchase_date": "2026-01-01", "warranty_months": 12},
+        {"name": "Item", "purchase_date": "2026-01-01", "warranty_months": 12},
+    ],
+)
+def test_core_purchase_rejects_invalid_records_atomically(isolated_db, invalid_payload):
+    """Invalid purchases fail at the DB constraint layer without leaving rows."""
+    with pytest.raises(sqlite3.IntegrityError):
+        database.create_purchase(invalid_payload)
+    assert database.list_purchases() == []
+
+
+def test_core_purchase_and_document_cascade_flow(isolated_db):
+    """Documents link to a purchase and are removed if the purchase is deleted."""
+    purchase_id = database.create_purchase(
+        {
+            "name": "Laptop",
+            "category": "Computers",
+            "purchase_date": "2026-03-10",
+            "warranty_months": 36,
+        }
+    )
+    other_id = database.create_purchase(
+        {
+            "name": "Monitor",
+            "category": "Computers",
+            "purchase_date": "2026-03-11",
+            "warranty_months": 24,
+        }
+    )
+
+    doc1_id = database.create_document(
+        {
+            "purchase_id": purchase_id,
+            "original_filename": "invoice.pdf",
+            "stored_filename": "uuid1_invoice.pdf",
+            "mime_type": "application/pdf",
+        }
+    )
+    doc2_id = database.create_document(
+        {
+            "purchase_id": purchase_id,
+            "original_filename": "warranty_card.png",
+            "stored_filename": "uuid2_warranty_card.png",
+            "mime_type": "image/png",
+        }
+    )
+    other_doc_id = database.create_document(
+        {
+            "purchase_id": other_id,
+            "original_filename": "monitor.pdf",
+            "stored_filename": "uuid3_monitor.pdf",
+            "mime_type": "application/pdf",
+        }
+    )
+
+    docs = database.list_documents(purchase_id)
+    assert [doc["id"] for doc in docs] == [doc1_id, doc2_id]
+    assert database.get_document(doc1_id)["original_filename"] == "invoice.pdf"
+
+    with closing(database.get_connection()) as conn:
+        with conn:
+            conn.execute("DELETE FROM purchases WHERE id = ?", (purchase_id,))
+
+    assert database.list_documents(purchase_id) == []
+    assert database.get_document(doc1_id) is None
+    assert database.get_document(doc2_id) is None
+    assert database.get_document(other_doc_id) is not None
