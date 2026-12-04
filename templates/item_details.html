@@ -1,0 +1,90 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ item.name }} - Warranty Guard{% endblock %}
+
+{% block content %}
+
+<section class="page-header">
+    <div>
+        <h1>{{ item.name }}</h1>
+        <p class="subtitle">
+            Purchase Details - Item #{{ item.id }}
+        </p>
+    </div>
+</section>
+
+<section class="purchase-card item-details">
+    <h2>Purchase Information</h2>
+
+    <dl class="details-list">
+        <div>
+            <dt>Product Name</dt>
+            <dd>{{ item.name }}</dd>
+        </div>
+
+        <div>
+            <dt>Category</dt>
+            <dd>{{ item.category }}</dd>
+        </div>
+
+        {% if item.brand %}
+        <div>
+            <dt>Brand</dt>
+            <dd>{{ item.brand }}</dd>
+        </div>
+        {% endif %}
+
+        {% if item.model %}
+        <div>
+            <dt>Model</dt>
+            <dd>{{ item.model }}</dd>
+        </div>
+        {% endif %}
+
+        <div>
+            <dt>Purchase Date</dt>
+            <dd>{{ item.purchase_date }}</dd>
+        </div>
+
+        <div>
+            <dt>Warranty Duration</dt>
+            <dd>{{ item.warranty_months }} months</dd>
+        </div>
+
+        {% if item.retailer %}
+        <div>
+            <dt>Retailer</dt>
+            <dd>{{ item.retailer }}</dd>
+        </div>
+        {% endif %}
+
+        {% if item.price is not none %}
+        <div>
+            <dt>Price</dt>
+            <dd>{{ item.price }}</dd>
+        </div>
+        {% endif %}
+    </dl>
+</section>
+
+<section class="purchase-card item-details">
+    <h2>Warranty Information</h2>
+    <p>
+        Warranty expiration and status will be displayed
+        here after integration.
+    </p>
+</section>
+
+<section class="purchase-card item-details">
+    <h2>Purchase Documents</h2>
+    <p>No documents displayed yet.</p>
+</section>
+
+<div class="form-actions">
+    <a href="{{ url_for('dashboard') }}" class="btn">
+        &larr; Back to Purchases
+    </a>
+</div>
+
+{% endblock %}
