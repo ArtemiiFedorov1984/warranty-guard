@@ -6,6 +6,7 @@ from database import init_db
 
 from flask import Flask, render_template, request, redirect, url_for, abort
 from database import create_purchase, list_purchases, get_purchase
+from warranty import calculate_expiration_date, get_warranty_status
 ROOT = Path(__file__).resolve().parent
 
 app = Flask(__name__)
@@ -30,10 +31,20 @@ def health():
 def dashboard():
     purchases = list_purchases()
 
+    for item in purchases:
+        expiration_date = calculate_expiration_date(
+            item["purchase_date"],
+            item["warranty_months"]
+        )
+
+        item["expiration_date"] = expiration_date.isoformat()
+        item["status"] = get_warranty_status(expiration_date)
+
     return render_template(
         "index.html",
         purchases=purchases
     )
+
 
 @app.get("/items/<int:item_id>")
 def item_details(item_id):
@@ -41,6 +52,14 @@ def item_details(item_id):
 
     if item is None:
         abort(404)
+
+    expiration_date = calculate_expiration_date(
+        item["purchase_date"],
+        item["warranty_months"]
+    )
+
+    item["expiration_date"] = expiration_date.isoformat()
+    item["status"] = get_warranty_status(expiration_date)
 
     return render_template(
         "item_details.html",
