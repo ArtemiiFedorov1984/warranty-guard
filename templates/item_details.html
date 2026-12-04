@@ -80,7 +80,15 @@
 
         <div>
             <dt>Warranty Status</dt>
-            <dd>{{ item.status }}</dd>
+            <dd>
+                {{ item.status }}
+
+                {% if item.status == "Expiring Soon" %}
+                    <small style="display: block; margin-top: 6px; color: #92400e;">
+                        {{ item.days_remaining }} days left
+                    </small>
+                {% endif %}
+            </dd>
         </div>
     </dl>
 </section>

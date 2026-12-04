@@ -44,12 +44,13 @@ def test_expired_warranty():
     assert status == "Expired"
 
 
-def test_warranty_active_on_expiration_day():
+
+def test_warranty_expiring_on_expiration_day():
     status = get_warranty_status(
         date(2026, 12, 4),
         today=date(2026, 12, 4)
     )
-    assert status == "Active"
+    assert status == "Expiring Soon"
 
 
 def test_warranty_expired_next_day():
@@ -78,3 +79,27 @@ def test_invalid_warranty_type_rejected():
 def test_boolean_warranty_rejected():
     with pytest.raises(TypeError):
         calculate_expiration_date("2026-05-15", True)
+
+
+def test_expiring_soon_one_day_before():
+    status = get_warranty_status(
+        date(2027, 1, 2),
+        today=date(2027, 1, 1)
+    )
+    assert status == "Expiring Soon"
+
+
+def test_expiring_soon_at_30_days():
+    status = get_warranty_status(
+        date(2026, 12, 31),
+        today=date(2026, 12, 1)
+    )
+    assert status == "Expiring Soon"
+
+
+def test_active_at_31_days():
+    status = get_warranty_status(
+        date(2026, 12, 31),
+        today=date(2026, 11, 30)
+    )
+    assert status == "Active"

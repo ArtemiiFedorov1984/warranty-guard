@@ -39,6 +39,7 @@ def dashboard():
 
         item["expiration_date"] = expiration_date.isoformat()
         item["status"] = get_warranty_status(expiration_date)
+        item["days_remaining"] = (expiration_date - date.today()).days
 
     return render_template(
         "index.html",
@@ -60,7 +61,7 @@ def item_details(item_id):
 
     item["expiration_date"] = expiration_date.isoformat()
     item["status"] = get_warranty_status(expiration_date)
-
+    item["days_remaining"] = (expiration_date - date.today()).days
     return render_template(
         "item_details.html",
         item=item

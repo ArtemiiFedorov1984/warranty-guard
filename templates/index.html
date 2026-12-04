@@ -27,6 +27,19 @@
             {% if item.status %}
             <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{{ item.status }}</span>
             {% endif %}
+        {% if item.status == "Expiring Soon" %}
+            <small style="display: block; margin-top: 5px; color: #92400e;">
+                
+                {% if item.days_remaining == 0 %}
+                    Expires today
+                {% elif item.days_remaining == 1 %}
+                    1 day left
+                {% else %}
+                    {{ item.days_remaining }} days left
+                {% endif %}
+
+            </small>
+        {% endif %}
         </div>
         {% endif %}
     </article>

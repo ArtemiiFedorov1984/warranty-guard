@@ -27,12 +27,21 @@ def calculate_expiration_date(purchase_date: str | date, warranty_months: int) -
     return date(year, month, day)
 
 
+
 def get_warranty_status(expiration_date: str | date, today: date | None = None) -> str:
-    """Return Active through the expiration date, then Expired."""
+    """Return Active, Expiring Soon, or Expired."""
     if isinstance(expiration_date, str):
         expiration_date = date.fromisoformat(expiration_date)
+
     if today is None:
         today = date.today()
-    if expiration_date >= today:
-        return "Active"
-    return "Expired"
+
+    days_remaining = (expiration_date - today).days
+
+    if days_remaining < 0:
+        return "Expired"
+
+    if days_remaining <= 30:
+        return "Expiring Soon"
+
+    return "Active"
