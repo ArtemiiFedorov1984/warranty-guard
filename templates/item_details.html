@@ -68,13 +68,31 @@
     </dl>
 </section>
 
+
 <section class="purchase-card item-details">
     <h2>Warranty Information</h2>
-    <p>
-        Warranty expiration and status will be displayed
-        here after integration.
-    </p>
+
+    <dl class="details-list">
+        <div>
+            <dt>Expiration Date</dt>
+            <dd>{{ item.expiration_date }}</dd>
+        </div>
+
+        <div>
+            <dt>Warranty Status</dt>
+            <dd>
+                {{ item.status }}
+
+                {% if item.status == "Expiring Soon" %}
+                    <small style="display: block; margin-top: 6px; color: #92400e;">
+                        {{ item.days_remaining }} days left
+                    </small>
+                {% endif %}
+            </dd>
+        </div>
+    </dl>
 </section>
+
 
 <section class="purchase-card item-details">
     <h2>Purchase Documents</h2>
