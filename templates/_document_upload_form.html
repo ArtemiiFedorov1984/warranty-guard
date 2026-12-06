@@ -1,0 +1,10 @@
+<section class="document-upload" aria-labelledby="upload-heading">
+    <h3 id="upload-heading">Attach Receipt or Warranty Document</h3>
+    <form action="/items/{{ item.id }}/documents" method="post" enctype="multipart/form-data" class="upload-form">
+        <div class="form-group">
+            <label for="document">Select file (PDF, PNG, JPG, WEBP &mdash; max 5 MB)</label>
+            <input type="file" id="document" name="document" accept=".pdf,.png,.jpg,.jpeg,.webp" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Upload Document</button>
+    </form>
+</section>
