@@ -1,17 +1,21 @@
-import math
+﻿import math
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from database import init_db
 
 from flask import Flask, render_template, request, redirect, url_for, abort
-from database import create_purchase, list_purchases, get_purchase
+from database import init_db, create_purchase, list_purchases, get_purchase
 from warranty import calculate_expiration_date, get_warranty_status
+from document_upload import document_upload_bp
+from document_view import document_view_bp, list_purchase_documents
+
 ROOT = Path(__file__).resolve().parent
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["UPLOAD_FOLDER"] = str(ROOT / "uploads")
+app.register_blueprint(document_upload_bp)
+app.register_blueprint(document_view_bp)
 
 (ROOT / "instance").mkdir(exist_ok=True)
 (ROOT / "uploads").mkdir(exist_ok=True)
@@ -62,14 +66,19 @@ def item_details(item_id):
     item["expiration_date"] = expiration_date.isoformat()
     item["status"] = get_warranty_status(expiration_date)
     item["days_remaining"] = (expiration_date - date.today()).days
+    documents = list_purchase_documents(item_id)
+
     return render_template(
         "item_details.html",
-        item=item
+        item=item,
+        documents=documents,
     )
+
 
 @app.get("/items/new")
 def add_item():
     return render_template("add_item.html")
+
 
 def invalid_form(message):
     """Show the add form again with the error and the submitted values."""
@@ -147,9 +156,7 @@ def save_item():
 
     new_id = create_purchase(data)
 
-    # URL from the shared route contract; the details route is in PR #4.
     return redirect(f"/items/{new_id}")
-
 
 
 if __name__ == "__main__":
