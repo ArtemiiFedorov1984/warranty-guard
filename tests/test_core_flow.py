@@ -1,4 +1,4 @@
-"""Core-flow integration tests for Warranty Guard (SCRUM-30).
+﻿"""Core-flow integration tests for Warranty Guard (SCRUM-30).
 
 Tests the currently merged core components without modifying shared application
 files owned by Developers 1-4. Uses isolated temporary SQLite files via
@@ -10,6 +10,7 @@ and SCRUM-29 (integration/core-flow) are merged into ``main``.
 """
 
 from contextlib import closing
+import io
 from pathlib import Path
 import sqlite3
 
@@ -168,3 +169,50 @@ def test_core_purchase_and_document_cascade_flow(isolated_db):
     assert database.get_document(doc1_id) is None
     assert database.get_document(doc2_id) is None
     assert database.get_document(other_doc_id) is not None
+
+def test_end_to_end_document_upload_view_and_download(client, tmp_path, monkeypatch):
+    """Full HTTP flow: item details -> upload -> list -> inline view -> download."""
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setitem(app.config, "UPLOAD_FOLDER", str(upload_dir))
+
+    purchase_id = database.create_purchase(
+        {
+            "name": "Monitor",
+            "category": "Electronics",
+            "purchase_date": "2026-02-01",
+            "warranty_months": 24,
+        }
+    )
+
+    details_resp = client.get(f"/items/{purchase_id}")
+    assert details_resp.status_code == 200
+    assert b"No documents attached yet." in details_resp.data
+
+    pdf_bytes = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"
+    upload_resp = client.post(
+        f"/items/{purchase_id}/documents",
+        data={"document": (io.BytesIO(pdf_bytes), "receipt.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert upload_resp.status_code == 303
+    assert upload_resp.headers["Location"].endswith(f"/items/{purchase_id}")
+
+    docs = database.list_documents(purchase_id)
+    assert len(docs) == 1
+    doc_id = docs[0]["id"]
+
+    updated_details_resp = client.get(f"/items/{purchase_id}")
+    assert updated_details_resp.status_code == 200
+    assert b"receipt.pdf" in updated_details_resp.data
+    assert f"/documents/{doc_id}".encode() in updated_details_resp.data
+
+    view_resp = client.get(f"/documents/{doc_id}")
+    assert view_resp.status_code == 200
+    assert view_resp.data == pdf_bytes
+    assert view_resp.headers["X-Content-Type-Options"] == "nosniff"
+
+    download_resp = client.get(f"/documents/{doc_id}?download=1")
+    assert download_resp.status_code == 200
+    assert download_resp.data == pdf_bytes
+    assert "attachment" in download_resp.headers.get("Content-Disposition", "").lower()
