@@ -1,4 +1,4 @@
-
+﻿
 {% extends "base.html" %}
 
 {% block title %}{{ item.name }} - Warranty Guard{% endblock %}
@@ -96,7 +96,8 @@
 
 <section class="purchase-card item-details">
     <h2>Purchase Documents</h2>
-    <p>No documents displayed yet.</p>
+    {% include "_documents_list.html" %}
+    {% include "_document_upload_form.html" %}
 </section>
 
 <div class="form-actions">
@@ -106,3 +107,4 @@
 </div>
 
 {% endblock %}
+
