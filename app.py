@@ -8,6 +8,7 @@ from database import init_db, create_purchase, list_purchases, get_purchase
 from warranty import calculate_expiration_date, get_warranty_status
 from document_upload import document_upload_bp
 from document_view import document_view_bp, list_purchase_documents
+from auth import init_app as init_auth
 
 ROOT = Path(__file__).resolve().parent
 
@@ -24,6 +25,10 @@ app.register_blueprint(document_view_bp)
 # (CREATE TABLE IF NOT EXISTS). Tests point database.DATABASE_PATH at a
 # temporary file and call init_db() themselves.
 init_db()
+
+# User accounts (SCRUM-13): secret key from the environment, CSRF helper and
+# the /register routes.
+init_auth(app)
 
 
 @app.get("/health")

@@ -53,6 +53,14 @@ Warranty Guard is a local, server-rendered Flask + SQLite web application for ma
    - Dashboard: `http://127.0.0.1:5000/`
    - Health check: `http://127.0.0.1:5000/health` (returns `{"status": "ok"}`)
 
+## Accounts & Secret Key (Sprint 2)
+- **Register:** `http://127.0.0.1:5000/register` (email + password, 8-128 characters). Passwords are stored only as Werkzeug scrypt hashes.
+- **Secret key:** set `WARRANTY_GUARD_SECRET_KEY` to a long random value before starting the server. Never commit it. Without it, a random key is generated at startup (fine for local use; sessions reset on restart).
+  - macOS / Linux: `export WARRANTY_GUARD_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"`
+  - Windows (PowerShell): `$env:WARRANTY_GUARD_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"`
+- **Database migration:** on startup `init_db()` upgrades an existing Sprint 1 database in place (adds `purchases.user_id`, tracked with `PRAGMA user_version`). It only adds a column and an index; existing purchases and documents are kept and are not assigned to any account. Copy `instance/warranty_guard.sqlite3` first if you want a backup.
+- **Tests** never use `instance/`: `conftest.py` points the database at a temporary file.
+
 ## Shared Architecture & Team Workflow
 - **Team Blueprint & Contracts:** See `Technical Architecture/Warranty_Guard_Team_Blueprint_EN.pdf` and `Tasks/Warranty_Guard_12_Task_Developer_Handbook.pdf` in the team delivery pack.
 - **Git & PR Rules:** See [`docs/TEAM_WORKFLOW.md`](docs/TEAM_WORKFLOW.md). Never commit `.venv/`, `instance/`, `uploads/`, `*.sqlite3`, `*.db`, or secrets.
