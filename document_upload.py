@@ -62,6 +62,21 @@ def _resolve_max_bytes(max_bytes: int | None = None) -> int:
     return DEFAULT_MAX_BYTES
 
 
+def format_size_limit(limit: int) -> str:
+    """Return a human-readable file size limit string."""
+    if limit % (1024 * 1024) == 0:
+        return f"{limit // (1024 * 1024)} MB"
+    return f"{limit} bytes"
+
+
+def wants_json_response() -> bool:
+    """True when the caller explicitly prefers a JSON response over HTML."""
+    return (
+        request.accept_mimetypes.best == "application/json"
+        or request.args.get("format") == "json"
+    )
+
+
 def _extract_extension(filename: str) -> str:
     if "." not in filename:
         return ""
@@ -126,7 +141,7 @@ def save_uploaded_document(
     limit = _resolve_max_bytes(max_bytes)
     if size_bytes > limit:
         raise DocumentUploadError(
-            f"Document exceeds maximum allowed size of {limit} bytes.",
+            f"Document is too large. Maximum allowed file size is {format_size_limit(limit)}.",
             status_code=413,
         )
 
@@ -162,8 +177,13 @@ def upload_document(purchase_id: int):
     try:
         document = save_uploaded_document(purchase_id, uploaded_file)
     except DocumentUploadError as exc:
+        if wants_json_response():
+            return jsonify({"error": str(exc)}), exc.status_code
+        renderer = current_app.config.get("RENDER_ITEM_UPLOAD_ERROR")
+        if callable(renderer):
+            return renderer(purchase_id, upload_error=str(exc), status=exc.status_code)
         return jsonify({"error": str(exc)}), exc.status_code
 
-    if request.accept_mimetypes.best == "application/json" or request.args.get("format") == "json":
+    if wants_json_response():
         return jsonify(document), 201
     return redirect(f"/items/{purchase_id}", code=303)

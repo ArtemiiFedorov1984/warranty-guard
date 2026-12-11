@@ -3,7 +3,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from flask import Flask, render_template, request, redirect, url_for, abort
+from flask import Flask, jsonify, render_template, request, redirect, url_for, abort
+from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 from database import (
     init_db,
     create_purchase,
@@ -11,7 +12,7 @@ from database import (
     list_purchases_for_user,
 )
 from warranty import calculate_expiration_date, get_warranty_status
-from document_upload import document_upload_bp
+from document_upload import document_upload_bp, format_size_limit, wants_json_response
 from document_view import document_view_bp, list_purchase_documents
 from auth import current_user_id, init_app as init_auth
 
@@ -62,8 +63,8 @@ def dashboard():
     )
 
 
-@app.get("/items/<int:item_id>")
-def item_details(item_id):
+def render_item_details(item_id: int, upload_error: str | None = None, status: int = 200):
+    """Render the item details page, optionally showing a document upload error."""
     # Same 404 for missing, foreign and legacy purchases.
     item = get_purchase_for_user(item_id, current_user_id())
 
@@ -84,7 +85,37 @@ def item_details(item_id):
         "item_details.html",
         item=item,
         documents=documents,
-    )
+        upload_error=upload_error,
+    ), status
+
+
+app.config["RENDER_ITEM_UPLOAD_ERROR"] = render_item_details
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_request_too_large(_exc):
+    """Show a clear error when an upload exceeds MAX_CONTENT_LENGTH without leaking IDs."""
+    if current_user_id() is None:
+        return redirect(url_for("auth.login"), code=303)
+
+    limit = app.config.get("MAX_CONTENT_LENGTH") or (5 * 1024 * 1024)
+    size_label = format_size_limit(limit) if isinstance(limit, int) and limit > 0 else "5 MB"
+    message = f"Document is too large. Maximum allowed file size is {size_label}."
+
+    if request.endpoint == "document_upload.upload_document":
+        purchase_id = (request.view_args or {}).get("purchase_id")
+        if not isinstance(purchase_id, int) or get_purchase_for_user(purchase_id, current_user_id()) is None:
+            return NotFound().get_response(request.environ)
+        if wants_json_response():
+            return jsonify({"error": message}), 413
+        return render_item_details(purchase_id, upload_error=message, status=413)
+
+    return render_template("form_error.html", message=message), 413
+
+
+@app.get("/items/<int:item_id>")
+def item_details(item_id):
+    return render_item_details(item_id)
 
 
 @app.get("/items/new")

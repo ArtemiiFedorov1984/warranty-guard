@@ -221,3 +221,156 @@ def test_end_to_end_document_upload_view_and_download(client, tmp_path, monkeypa
     assert download_resp.status_code == 200
     assert download_resp.data == pdf_bytes
     assert "attachment" in download_resp.headers.get("Content-Disposition", "").lower()
+
+
+def test_html_upload_rejects_invalid_empty_and_oversized_files_with_ui_error(
+    client, tmp_path, monkeypatch
+):
+    """SCRUM-31: invalid HTML form uploads show a clear UI error and write nothing."""
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setitem(app.config, "UPLOAD_FOLDER", str(upload_dir))
+
+    purchase_id = database.create_purchase(
+        {
+            "name": "Laptop",
+            "category": "Electronics",
+            "purchase_date": "2026-02-10",
+            "warranty_months": 24,
+        },
+        user_id=client.user_id,
+    )
+
+    bad_type = client.post(
+        f"/items/{purchase_id}/documents",
+        data={
+            "document": (io.BytesIO(b"plain text"), "notes.txt"),
+            "csrf_token": "test-csrf-token",
+        },
+        content_type="multipart/form-data",
+    )
+    assert bad_type.status_code == 415
+    bad_type_body = bad_type.get_data(as_text=True)
+    assert 'role="alert"' in bad_type_body
+    assert "Unsupported file type" in bad_type_body
+
+    empty_file = client.post(
+        f"/items/{purchase_id}/documents",
+        data={
+            "document": (io.BytesIO(b""), "empty.pdf"),
+            "csrf_token": "test-csrf-token",
+        },
+        content_type="multipart/form-data",
+    )
+    assert empty_file.status_code == 400
+    empty_body = empty_file.get_data(as_text=True)
+    assert 'role="alert"' in empty_body
+    assert "empty" in empty_body.lower()
+
+    monkeypatch.setitem(app.config, "MAX_CONTENT_LENGTH", 64)
+    oversized = client.post(
+        f"/items/{purchase_id}/documents",
+        data={
+            "document": (io.BytesIO(b"x" * 256), "huge.pdf"),
+            "csrf_token": "test-csrf-token",
+        },
+        content_type="multipart/form-data",
+    )
+    assert oversized.status_code == 413
+    oversized_body = oversized.get_data(as_text=True)
+    assert 'role="alert"' in oversized_body
+    assert "too large" in oversized_body.lower()
+
+    assert database.list_documents(purchase_id) == []
+    assert list(upload_dir.iterdir()) == []
+
+
+def test_oversized_upload_respects_auth_and_ownership(isolated_db, tmp_path, monkeypatch, login):
+    """Oversized uploads cannot probe foreign IDs or bypass login."""
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setitem(app.config, "UPLOAD_FOLDER", str(upload_dir))
+    monkeypatch.setitem(app.config, "MAX_CONTENT_LENGTH", 64)
+    app.config["TESTING"] = True
+
+    with app.test_client() as bob_client:
+        bob_id = login(bob_client, "bob@example.com")
+    bob_item = database.create_purchase(
+        {
+            "name": "Bob Tablet",
+            "category": "Electronics",
+            "purchase_date": "2026-02-10",
+            "warranty_months": 12,
+        },
+        user_id=bob_id,
+    )
+
+    with app.test_client() as anonymous:
+        anon_resp = anonymous.post(
+            f"/items/{bob_item}/documents",
+            data={"document": (io.BytesIO(b"x" * 256), "huge.pdf")},
+            content_type="multipart/form-data",
+        )
+        assert anon_resp.status_code == 303
+        assert anon_resp.headers["Location"].startswith("/login")
+
+    with app.test_client() as alice_client:
+        login(alice_client, "alice@example.com")
+        foreign_resp = alice_client.post(
+            f"/items/{bob_item}/documents",
+            data={
+                "document": (io.BytesIO(b"x" * 256), "huge.pdf"),
+                "csrf_token": "test-csrf-token",
+            },
+            content_type="multipart/form-data",
+        )
+        assert foreign_resp.status_code == 404
+
+    assert database.list_documents(bob_item) == []
+    assert list(upload_dir.iterdir()) == []
+
+
+def test_uploaded_document_remains_accessible_after_app_restart(
+    isolated_db, tmp_path, monkeypatch, login
+):
+    """SCRUM-31: stored documents persist across DB re-init and new client sessions."""
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setitem(app.config, "UPLOAD_FOLDER", str(upload_dir))
+    app.config["TESTING"] = True
+
+    pdf_bytes = b"%PDF-1.4\n%persisted receipt\n%%EOF"
+    with app.test_client() as first_session:
+        owner_id = login(first_session, "owner@example.com")
+        purchase_id = database.create_purchase(
+            {
+                "name": "Camera",
+                "category": "Electronics",
+                "purchase_date": "2026-04-01",
+                "warranty_months": 12,
+            },
+            user_id=owner_id,
+        )
+        upload_resp = first_session.post(
+            f"/items/{purchase_id}/documents",
+            data={
+                "document": (io.BytesIO(pdf_bytes), "warranty.pdf"),
+                "csrf_token": "test-csrf-token",
+            },
+            content_type="multipart/form-data",
+        )
+        assert upload_resp.status_code == 303
+
+    doc_id = database.list_documents(purchase_id)[0]["id"]
+
+    # Simulate restart: re-run startup init_db() and open a fresh test client.
+    database.init_db()
+    with app.test_client() as restarted_session:
+        login(restarted_session, "owner@example.com")
+        details = restarted_session.get(f"/items/{purchase_id}")
+        assert details.status_code == 200
+        assert b"warranty.pdf" in details.data
+
+        doc_resp = restarted_session.get(f"/documents/{doc_id}")
+        assert doc_resp.status_code == 200
+        assert doc_resp.data == pdf_bytes
