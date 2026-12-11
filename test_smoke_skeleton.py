@@ -11,7 +11,7 @@ def test_health_endpoint():
     assert response.get_json() == {"status": "ok"}
 
 
-def test_dashboard_empty_state(tmp_path, monkeypatch):
+def test_dashboard_empty_state(tmp_path, monkeypatch, login):
     # Use a fresh temporary database for this test.
     monkeypatch.setattr(
         database,
@@ -21,6 +21,7 @@ def test_dashboard_empty_state(tmp_path, monkeypatch):
     database.init_db()
 
     client = app.test_client()
+    login(client)  # the dashboard requires a signed-in user (SCRUM-14)
     response = client.get("/")
 
     assert response.status_code == 200

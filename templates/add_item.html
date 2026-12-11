@@ -23,6 +23,7 @@
 {% endif %}
 
 <form action="/items" method="POST" class="purchase-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
     <label for="name">Product Name *</label>
     <input type="text" id="name" name="name"

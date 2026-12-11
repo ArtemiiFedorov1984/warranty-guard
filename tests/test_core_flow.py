@@ -30,10 +30,11 @@ def isolated_db(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def client(isolated_db):
-    """Return a Flask test client backed by an isolated database."""
+def client(isolated_db, login):
+    """Return a signed-in Flask test client backed by an isolated database."""
     app.config["TESTING"] = True
     with app.test_client() as test_client:
+        test_client.user_id = login(test_client)  # SCRUM-14: login required
         yield test_client
 
 
@@ -182,7 +183,8 @@ def test_end_to_end_document_upload_view_and_download(client, tmp_path, monkeypa
             "category": "Electronics",
             "purchase_date": "2026-02-01",
             "warranty_months": 24,
-        }
+        },
+        user_id=client.user_id,  # SCRUM-14: only the owner may open it
     )
 
     details_resp = client.get(f"/items/{purchase_id}")
@@ -192,7 +194,10 @@ def test_end_to_end_document_upload_view_and_download(client, tmp_path, monkeypa
     pdf_bytes = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"
     upload_resp = client.post(
         f"/items/{purchase_id}/documents",
-        data={"document": (io.BytesIO(pdf_bytes), "receipt.pdf")},
+        data={
+            "document": (io.BytesIO(pdf_bytes), "receipt.pdf"),
+            "csrf_token": "test-csrf-token",  # SCRUM-14 CSRF protection
+        },
         content_type="multipart/form-data",
     )
     assert upload_resp.status_code == 303

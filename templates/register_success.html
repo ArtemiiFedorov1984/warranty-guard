@@ -6,8 +6,8 @@
 
 <section class="empty-state" role="status">
     <h1>Account created</h1>
-    <p>Your account has been registered. Sign-in will be available in the next release.</p>
-    <a href="/" class="btn btn-primary">Go to My Purchases</a>
+    <p>Your account has been registered. You can now log in.</p>
+    <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Log In</a>
 </section>
 
 {% endblock %}

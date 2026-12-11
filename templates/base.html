@@ -11,9 +11,18 @@
         <div class="container header-inner">
             <a href="{{ url_for('dashboard') }}" class="brand">Warranty Guard</a>
             <nav class="main-nav" aria-label="Primary navigation">
+                {% if current_user %}
                 <a href="{{ url_for('dashboard') }}">My Purchases</a>
-                <a href="{{ url_for('auth.register') }}">Register</a>
                 <a href="/items/new" class="btn btn-primary">+ Add Item</a>
+                <span class="nav-user">{{ current_user.email }}</span>
+                <form action="{{ url_for('auth.logout') }}" method="POST" class="nav-logout" style="margin: 0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn">Log Out</button>
+                </form>
+                {% else %}
+                <a href="{{ url_for('auth.login') }}">Log In</a>
+                <a href="{{ url_for('auth.register') }}">Register</a>
+                {% endif %}
             </nav>
         </div>
     </header>

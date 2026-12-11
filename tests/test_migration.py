@@ -260,19 +260,22 @@ def test_create_purchase_ignores_owner_in_data(tmp_path, use_db):
     assert database.get_purchase(purchase_id)["user_id"] is None
 
 
-def test_add_item_form_cannot_set_owner(tmp_path, use_db):
+def test_add_item_form_cannot_set_owner(tmp_path, use_db, login):
+    """A forged user_id field is ignored; the owner is the signed-in user."""
     use_db(tmp_path / "fresh.sqlite3")
-    user_id = database.create_user("owner@example.com", "scrypt:fake-hash")
+    victim_id = database.create_user("victim@example.com", "scrypt:fake-hash")
     app.config["TESTING"] = True
 
     with app.test_client() as client:
+        owner_id = login(client, "owner@example.com")
         response = client.post("/items", data={
             "name": "Laptop",
             "category": "Electronics",
             "purchase_date": "2026-05-15",
             "warranty_months": "24",
-            "user_id": str(user_id),
+            "user_id": str(victim_id),
+            "csrf_token": "test-csrf-token",
         })
 
     assert response.status_code == 302
-    assert database.list_purchases()[0]["user_id"] is None
+    assert database.list_purchases()[0]["user_id"] == owner_id != victim_id
