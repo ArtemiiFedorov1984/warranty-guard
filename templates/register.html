@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Create Account - Warranty Guard{% endblock %}
+
+{% block content %}
+
+<section class="page-header">
+    <div>
+        <h1>Create Account</h1>
+        <p class="subtitle">
+            Register with your email address and a password.
+        </p>
+    </div>
+</section>
+
+{% if error %}
+<div class="form-error" role="alert"
+     style="background: var(--expired-bg); color: var(--expired-text); padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">
+    {{ error }}
+</div>
+{% endif %}
+
+{# Password fields are never pre-filled; only the email is kept on errors. #}
+<form action="{{ url_for('auth.register_submit') }}" method="POST" class="purchase-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="email">Email *</label>
+    <input type="email" id="email" name="email" maxlength="254"
+           autocomplete="email" required value="{{ email or '' }}">
+
+    <label for="password">Password *</label>
+    <input type="password" id="password" name="password"
+           minlength="8" maxlength="128" autocomplete="new-password" required
+           aria-describedby="password-help">
+    <small id="password-help" class="subtitle">8 to 128 characters.</small>
+
+    <label for="confirm_password">Confirm Password *</label>
+    <input type="password" id="confirm_password" name="confirm_password"
+           minlength="8" maxlength="128" autocomplete="new-password" required>
+
+    <div class="form-actions">
+        <a href="/" class="btn">Cancel</a>
+        <button type="submit" class="btn btn-primary">Create Account</button>
+    </div>
+</form>
+
+{% endblock %}

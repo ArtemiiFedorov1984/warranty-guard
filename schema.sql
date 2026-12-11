@@ -26,3 +26,16 @@ CREATE TABLE IF NOT EXISTS documents (
     mime_type TEXT,
     uploaded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- User accounts (SCRUM-13). Emails are stored lowercase and compared
+-- case-insensitively. password_hash holds a Werkzeug scrypt hash; plaintext
+-- is never stored.
+-- purchases.user_id (owner) is added by database.migrate(), not here, so that
+-- fresh and existing Sprint 1 databases go through the same migration path.
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE
+        CHECK (length(email) BETWEEN 3 AND 254),
+    password_hash TEXT NOT NULL CHECK (length(password_hash) > 0),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

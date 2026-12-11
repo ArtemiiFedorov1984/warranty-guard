@@ -33,6 +33,7 @@ DOCUMENT_FIELDS = (
     "stored_filename",
     "mime_type",
 )
+USER_FIELDS = ("email", "password_hash")
 
 
 def get_connection() -> sqlite3.Connection:
@@ -46,10 +47,66 @@ def get_connection() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    """Create the tables if they do not exist yet."""
+    """Create missing tables, then apply pending migrations. Safe to repeat."""
     schema = SCHEMA_PATH.read_text(encoding="utf-8")
     with closing(get_connection()) as connection:
         connection.executescript(schema)
+        migrate(connection)
+
+
+# --- Migrations (SCRUM-13) -------------------------------------------------
+#
+# CREATE TABLE IF NOT EXISTS cannot add columns to tables that already exist,
+# so schema changes to existing tables are versioned with PRAGMA user_version.
+# Every step is additive (no DROP, no data rewrite) and runs in one
+# transaction, so a failure leaves the database exactly as it was.
+#
+#   version 0: Sprint 1 schema (purchases, documents)
+#   version 1: purchases.user_id (nullable owner) + index
+#
+# Ownership contract: purchases.user_id references users.id. Existing
+# (legacy) purchases keep user_id = NULL and are NOT assigned to any account;
+# how they may be claimed is a Product Owner decision. Documents have no owner
+# column: a document belongs to the owner of its purchase.
+
+SCHEMA_VERSION = 1
+
+
+def _column_names(connection: sqlite3.Connection, table: str) -> set[str]:
+    # table is always a constant from this module, never user input.
+    return {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+
+
+def _migrate_to_v1(connection: sqlite3.Connection) -> None:
+    if "user_id" not in _column_names(connection, "purchases"):
+        connection.execute(
+            "ALTER TABLE purchases ADD COLUMN user_id INTEGER REFERENCES users(id)"
+        )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_purchases_user_id ON purchases(user_id)"
+    )
+
+
+MIGRATIONS = {1: _migrate_to_v1}
+
+
+def get_schema_version(connection: sqlite3.Connection) -> int:
+    return connection.execute("PRAGMA user_version").fetchone()[0]
+
+
+def migrate(connection: sqlite3.Connection) -> None:
+    """Apply each pending migration atomically; already-applied ones are skipped."""
+    for version in sorted(MIGRATIONS):
+        if get_schema_version(connection) >= version:
+            continue
+        connection.execute("BEGIN")
+        try:
+            MIGRATIONS[version](connection)
+            connection.execute(f"PRAGMA user_version = {int(version)}")
+        except Exception:
+            connection.rollback()
+            raise
+        connection.commit()
 
 
 def _insert(sql: str, fields: tuple, data: dict) -> int:
@@ -128,3 +185,24 @@ def list_documents(purchase_id: int) -> list[dict]:
 def get_document(doc_id: int) -> dict | None:
     """Return one document's metadata, or None if it does not exist."""
     return _fetch_one("SELECT * FROM documents WHERE id = ?", (doc_id,))
+
+
+# --- Users (SCRUM-13) -----------------------------------------------------
+
+def create_user(email: str, password_hash: str) -> int:
+    """Insert a user and return its new id.
+
+    Expects an already normalised email and a password *hash*, never a
+    plaintext password. A duplicate email (any letter case) raises
+    sqlite3.IntegrityError.
+    """
+    return _insert(
+        "INSERT INTO users (email, password_hash) VALUES (:email, :password_hash)",
+        USER_FIELDS,
+        {"email": email, "password_hash": password_hash},
+    )
+
+
+def get_user_by_email(email: str) -> dict | None:
+    """Return one user by email (case-insensitive), or None."""
+    return _fetch_one("SELECT * FROM users WHERE email = ?", (email,))
