@@ -132,30 +132,80 @@ def _fetch_all(sql: str, params: tuple = ()) -> list[dict]:
 
 # --- Purchases -------------------------------------------------------------
 
-def create_purchase(data: dict) -> int:
-    """Insert a purchase and return its new id."""
+def create_purchase(data: dict, user_id: int | None = None) -> int:
+    """Insert a purchase and return its new id.
+
+    The owner comes only from ``user_id`` (the signed-in user, SCRUM-14);
+    any "user_id" key inside ``data`` is ignored, so form input can never
+    choose the owner.
+    """
+    values = {field: data.get(field) for field in PURCHASE_FIELDS}
+    values["user_id"] = user_id
     return _insert(
         """
         INSERT INTO purchases
             (name, category, brand, model, purchase_date,
-             warranty_months, retailer, price)
+             warranty_months, retailer, price, user_id)
         VALUES
             (:name, :category, :brand, :model, :purchase_date,
-             :warranty_months, :retailer, :price)
+             :warranty_months, :retailer, :price, :user_id)
         """,
-        PURCHASE_FIELDS,
-        data,
+        PURCHASE_FIELDS + ("user_id",),
+        values,
     )
 
 
 def list_purchases() -> list[dict]:
-    """Return all purchases, newest first."""
+    """Return ALL purchases, newest first. Internal use only: routes must use
+    list_purchases_for_user()."""
     return _fetch_all("SELECT * FROM purchases ORDER BY id DESC")
 
 
 def get_purchase(item_id: int) -> dict | None:
-    """Return one purchase, or None if it does not exist."""
+    """Return one purchase regardless of owner. Internal use only: routes must
+    use get_purchase_for_user()."""
     return _fetch_one("SELECT * FROM purchases WHERE id = ?", (item_id,))
+
+
+# --- Owner-aware access (SCRUM-14) ----------------------------------------
+# Legacy purchases (user_id IS NULL) never match: "user_id = ?" is never true
+# for NULL, so they stay invisible to every account (Product Owner decision).
+
+def _valid_user_id(user_id) -> bool:
+    return isinstance(user_id, int) and not isinstance(user_id, bool)
+
+
+def list_purchases_for_user(user_id: int) -> list[dict]:
+    """Return the purchases owned by user_id, newest first."""
+    if not _valid_user_id(user_id):
+        return []
+    return _fetch_all(
+        "SELECT * FROM purchases WHERE user_id = ? ORDER BY id DESC", (user_id,)
+    )
+
+
+def get_purchase_for_user(purchase_id: int, user_id: int) -> dict | None:
+    """Return the purchase only if user_id owns it, else None."""
+    if not _valid_user_id(user_id):
+        return None
+    return _fetch_one(
+        "SELECT * FROM purchases WHERE id = ? AND user_id = ?",
+        (purchase_id, user_id),
+    )
+
+
+def get_document_for_user(doc_id: int, user_id: int) -> dict | None:
+    """Return document metadata only if its purchase is owned by user_id."""
+    if not _valid_user_id(user_id):
+        return None
+    return _fetch_one(
+        """
+        SELECT documents.* FROM documents
+        JOIN purchases ON purchases.id = documents.purchase_id
+        WHERE documents.id = ? AND purchases.user_id = ?
+        """,
+        (doc_id, user_id),
+    )
 
 
 # --- Documents (used by SCRUM-18/19) --------------------------------------
@@ -206,3 +256,10 @@ def create_user(email: str, password_hash: str) -> int:
 def get_user_by_email(email: str) -> dict | None:
     """Return one user by email (case-insensitive), or None."""
     return _fetch_one("SELECT * FROM users WHERE email = ?", (email,))
+
+
+def get_user(user_id: int) -> dict | None:
+    """Return one user by id, or None."""
+    if not _valid_user_id(user_id):
+        return None
+    return _fetch_one("SELECT * FROM users WHERE id = ?", (user_id,))

@@ -4,11 +4,16 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from flask import Flask, render_template, request, redirect, url_for, abort
-from database import init_db, create_purchase, list_purchases, get_purchase
+from database import (
+    init_db,
+    create_purchase,
+    get_purchase_for_user,
+    list_purchases_for_user,
+)
 from warranty import calculate_expiration_date, get_warranty_status
 from document_upload import document_upload_bp
 from document_view import document_view_bp, list_purchase_documents
-from auth import init_app as init_auth
+from auth import current_user_id, init_app as init_auth
 
 ROOT = Path(__file__).resolve().parent
 
@@ -38,7 +43,8 @@ def health():
 
 @app.get("/")
 def dashboard():
-    purchases = list_purchases()
+    # Only the signed-in user's purchases; legacy (unowned) ones never match.
+    purchases = list_purchases_for_user(current_user_id())
 
     for item in purchases:
         expiration_date = calculate_expiration_date(
@@ -58,7 +64,8 @@ def dashboard():
 
 @app.get("/items/<int:item_id>")
 def item_details(item_id):
-    item = get_purchase(item_id)
+    # Same 404 for missing, foreign and legacy purchases.
+    item = get_purchase_for_user(item_id, current_user_id())
 
     if item is None:
         abort(404)
@@ -159,10 +166,13 @@ def save_item():
         "price": price,
     }
 
-    new_id = create_purchase(data)
+    # Owner comes from the session only, never from submitted form fields.
+    new_id = create_purchase(data, user_id=current_user_id())
 
     return redirect(f"/items/{new_id}")
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Debug mode is never hard-coded on; use `flask --app app run --debug`
+    # explicitly for local development only.
+    app.run(debug=False)

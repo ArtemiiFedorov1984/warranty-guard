@@ -76,7 +76,8 @@ def test_register_page_renders_form(client):
 
 
 def test_register_link_is_in_navigation(client):
-    body = client.get("/").get_data(as_text=True)
+    # Signed-out visitors see Register and Log In (the dashboard needs login).
+    body = client.get("/login").get_data(as_text=True)
     assert 'href="/register"' in body
 
 

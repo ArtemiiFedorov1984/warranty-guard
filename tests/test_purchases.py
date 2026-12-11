@@ -14,6 +14,7 @@ VALID_FORM = {
     "category": "Computer Components",
     "purchase_date": "2026-05-15",
     "warranty_months": "24",
+    "csrf_token": "test-csrf-token",  # matches conftest.TEST_CSRF_TOKEN (SCRUM-14)
 }
 
 # GET /items/<id> is added by PR #4 (feature/item-details).
@@ -24,11 +25,12 @@ needs_details_route = pytest.mark.skipif(
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def client(tmp_path, monkeypatch, login):
     monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "test.sqlite3")
     database.init_db()
     app.config["TESTING"] = True
     with app.test_client() as test_client:
+        login(test_client)  # routes require a signed-in user (SCRUM-14)
         yield test_client
 
 

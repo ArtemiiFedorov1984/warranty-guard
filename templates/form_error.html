@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Request Rejected - Warranty Guard{% endblock %}
+
+{% block content %}
+
+<div class="form-error" role="alert"
+     style="background: var(--expired-bg); color: var(--expired-text); padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">
+    {{ message }}
+</div>
+
+<a href="{{ url_for('dashboard') if current_user else url_for('auth.login') }}" class="btn">Back</a>
+
+{% endblock %}
