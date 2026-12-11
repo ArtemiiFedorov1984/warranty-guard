@@ -229,3 +229,33 @@ def test_upload_cleans_up_disk_file_if_db_insert_fails(upload_app, purchase_id, 
         )
 
     assert list(upload_dir.iterdir()) == []
+
+
+def test_upload_duplicate_original_filenames_do_not_overwrite(upload_app, purchase_id):
+    test_app, upload_dir = upload_app
+    client = test_app.test_client()
+
+    first_resp = client.post(
+        f"/items/{purchase_id}/documents",
+        data={"document": (io.BytesIO(b"%PDF-1.4 first"), "receipt.pdf", "application/pdf")},
+        content_type="multipart/form-data",
+        headers={"Accept": "application/json"},
+    )
+    second_resp = client.post(
+        f"/items/{purchase_id}/documents",
+        data={"document": (io.BytesIO(b"%PDF-1.4 second"), "receipt.pdf", "application/pdf")},
+        content_type="multipart/form-data",
+        headers={"Accept": "application/json"},
+    )
+
+    assert first_resp.status_code == 201
+    assert second_resp.status_code == 201
+    first_doc = first_resp.get_json()
+    second_doc = second_resp.get_json()
+
+    assert first_doc["original_filename"] == "receipt.pdf"
+    assert second_doc["original_filename"] == "receipt.pdf"
+    assert first_doc["stored_filename"] != second_doc["stored_filename"]
+    assert (upload_dir / first_doc["stored_filename"]).read_bytes() == b"%PDF-1.4 first"
+    assert (upload_dir / second_doc["stored_filename"]).read_bytes() == b"%PDF-1.4 second"
+    assert len(database.list_documents(purchase_id)) == 2
