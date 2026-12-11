@@ -79,9 +79,15 @@ def csrf_token_is_valid() -> bool:
     """True if the submitted form token matches the session token."""
     expected = session.get(CSRF_SESSION_KEY)
     submitted = request.form.get(CSRF_FORM_FIELD, "")
-    if not expected or not submitted:
+    if not isinstance(expected, str) or not expected or not submitted:
         return False
-    return hmac.compare_digest(expected, submitted)
+    # Compare bytes: hmac.compare_digest raises TypeError for str values with
+    # non-ASCII characters, which would turn a forged token into a 500 error.
+    # "surrogatepass" makes encoding total, so any submitted string is safe.
+    return hmac.compare_digest(
+        expected.encode("utf-8", "surrogatepass"),
+        submitted.encode("utf-8", "surrogatepass"),
+    )
 
 
 # --- Validation ------------------------------------------------------------

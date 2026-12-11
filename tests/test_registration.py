@@ -7,6 +7,7 @@ Run from the repository root:  python -m pytest -q
 import logging
 import sqlite3
 from contextlib import closing
+from types import SimpleNamespace
 
 import pytest
 from flask import Flask
@@ -283,6 +284,62 @@ def test_wrong_csrf_token_is_rejected(client, db_path):
     assert_rejected(
         register(client, csrf_token="forged-token"), db_path, "Your form session expired."
     )
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "é",
+        "şifre-token",
+        "токен",
+        "🔑",
+        "ascii-prefix-ğüı",
+        " ",  # non-breaking space
+    ],
+)
+def test_non_ascii_csrf_token_is_rejected_not_server_error(client, db_path, token):
+    """Regression (PR #11 review): non-ASCII tokens used to raise a 500."""
+    assert_rejected(
+        register(client, csrf_token=token), db_path, "Your form session expired."
+    )
+
+
+def test_valid_token_with_non_ascii_suffix_is_rejected(client, db_path):
+    token = csrf_token(client)
+    assert_rejected(
+        register(client, csrf_token=token + "ş"), db_path, "Your form session expired."
+    )
+
+
+def test_invalid_utf8_bytes_in_csrf_token_are_rejected(client, db_path):
+    client.get("/register")
+    response = client.post(
+        "/register",
+        data=(
+            "csrf_token=%FF%FE%80&email=user%40example.com"
+            "&password=correct+horse+battery&confirm_password=correct+horse+battery"
+        ),
+        content_type="application/x-www-form-urlencoded",
+    )
+    assert_rejected(response, db_path, "Your form session expired.")
+
+
+def test_csrf_check_handles_lone_surrogate_without_error(monkeypatch):
+    # A lone surrogate cannot be sent over HTTP, but the check must stay total.
+    monkeypatch.setattr(auth, "session", {auth.CSRF_SESSION_KEY: "expected-token"})
+    monkeypatch.setattr(auth, "request", SimpleNamespace(form={"csrf_token": "\ud800"}))
+    assert auth.csrf_token_is_valid() is False
+
+
+def test_csrf_check_rejects_non_string_session_value(monkeypatch):
+    monkeypatch.setattr(auth, "session", {auth.CSRF_SESSION_KEY: 12345})
+    monkeypatch.setattr(auth, "request", SimpleNamespace(form={"csrf_token": "12345"}))
+    assert auth.csrf_token_is_valid() is False
+
+
+def test_valid_csrf_token_still_accepted_after_fix(client, db_path):
+    assert register(client).status_code == 303
+    assert len(all_users(db_path)) == 1
 
 
 def test_csrf_token_without_session_is_rejected(db_path):
