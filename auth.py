@@ -86,6 +86,8 @@ ACCESS_POLICY: dict[str, tuple[tuple[str, str], ...]] = {
     "add_item": (),
     "save_item": (),
     "item_details": (("item_id", "purchase"),),
+    "edit_item": (("item_id", "purchase"),),
+    "delete_item": (("item_id", "purchase"),),
     "document_upload.upload_document": (("purchase_id", "purchase"),),
     "document_view.list_documents_for_item": (("purchase_id", "purchase"),),
     "document_view.view_document": (("doc_id", "document"),),

@@ -64,3 +64,36 @@ Warranty Guard is a local, server-rendered Flask + SQLite web application for ma
 ## Shared Architecture & Team Workflow
 - **Team Blueprint & Contracts:** See `Technical Architecture/Warranty_Guard_Team_Blueprint_EN.pdf` and `Tasks/Warranty_Guard_12_Task_Developer_Handbook.pdf` in the team delivery pack.
 - **Git & PR Rules:** See [`docs/TEAM_WORKFLOW.md`](docs/TEAM_WORKFLOW.md). Never commit `.venv/`, `instance/`, `uploads/`, `*.sqlite3`, `*.db`, or secrets.
+
+## Purchase Editing and Deletion Policy
+
+### Editing Purchases
+
+- Users can edit their own purchased items.
+- The same validation rules apply to creating and editing purchases.
+- Warranty expiration dates and statuses are recalculated
+  when relevant purchase information changes.
+- Associated documents remain unchanged when a purchase is edited.
+
+### Deleting Purchases
+
+- Users can only delete purchases that belong to their accounts.
+- Explicit confirmation is required before deletion.
+- Deleting a purchase permanently removes its database record
+  and all associated document records.
+- Associated physical files are also removed from the upload directory.
+- Missing physical files do not prevent purchase deletion.
+- Other purchases and their documents remain unaffected.
+- Edit and delete requests are protected by access control
+  and CSRF validation.
+
+### Known Limitations
+
+- Deleted purchases and documents cannot currently be restored.
+- If physical file removal fails, the purchase and its document
+  records remain deleted. The application reports the error
+  and logs the cleanup failure.
+- Automatic recovery and file cleanup retries are not currently
+  supported.
+- A recycle bin and document recovery may be introduced
+  in a future version.
