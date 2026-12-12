@@ -1,4 +1,4 @@
-﻿:root {
+:root {
     --bg: #f4f7fb;
     --surface: #ffffff;
     --text: #0f172a;
@@ -544,4 +544,75 @@ body {
     background: #fecaca;
     border-color: #f87171;
     color: var(--expired-text);
+}
+
+/* SCRUM-36 Responsive and Accessibility Refinements */
+.header-inner > *,
+.main-nav > *,
+.page-header > *,
+.purchase-info,
+.purchase-status,
+.nav-user {
+    min-width: 0;
+}
+
+.nav-user {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.purchase-info h2,
+.purchase-info a,
+.page-header h1 {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.page-header {
+    flex-wrap: wrap;
+}
+
+.main-nav a:not(.btn),
+.document-actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+}
+
+.upload-form input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+}
+
+.delete-summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+}
+
+@media (max-width: 600px) {
+    .container {
+        padding: 0 0.9rem;
+    }
+
+    .main-nav {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.55rem;
+    }
+
+    .main-nav a:not(.btn) {
+        justify-content: flex-start;
+        padding: 0.45rem 0.25rem;
+    }
+
+    .form-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .form-actions .btn {
+        width: 100%;
+    }
 }
