@@ -1,5 +1,4 @@
-
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}
 {{ "Edit Item" if edit_mode else "Add Item" }} - Warranty Guard
@@ -23,8 +22,7 @@
 </section>
 
 {% if error %}
-<div class="form-error" role="alert"
-     style="background: var(--expired-bg); color: var(--expired-text); padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">
+<div class="form-error" role="alert">
     {{ error }}
 </div>
 {% endif %}

@@ -1,11 +1,12 @@
-:root {
-    --bg: #f8fafc;
+﻿:root {
+    --bg: #f4f7fb;
     --surface: #ffffff;
     --text: #0f172a;
     --muted: #475569;
-    --border: #e2e8f0;
+    --border: #dbe3ee;
     --primary: #1d4ed8;
     --primary-hover: #1e40af;
+    --focus-ring: #2563eb;
     --active-bg: #dcfce7;
     --active-text: #166534;
     --expired-bg: #fee2e2;
@@ -14,141 +15,199 @@
     --soon-text: #92400e;
 }
 
-* {
+*,
+*::before,
+*::after {
     box-sizing: border-box;
 }
 
 body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 1rem;
     background-color: var(--bg);
     color: var(--text);
-    line-height: 1.5;
+    line-height: 1.55;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
 }
 
+:is(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
 .container {
     width: 100%;
-    max-width: 900px;
+    max-width: 920px;
     margin: 0 auto;
-    padding: 0 1rem;
+    padding: 0 1.25rem;
 }
 
 .site-header {
     background: var(--surface);
     border-bottom: 1px solid var(--border);
-    padding: 0.85rem 0;
+    padding: 0.9rem 0;
 }
 
 .header-inner {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
     gap: 1rem;
 }
 
 .brand {
     font-size: 1.25rem;
     font-weight: 700;
+    letter-spacing: -0.015em;
     color: var(--text);
     text-decoration: none;
+}
+
+.brand:hover {
+    color: var(--primary);
 }
 
 .main-nav {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.85rem 1.1rem;
 }
 
 .main-nav a:not(.btn) {
     color: var(--muted);
     text-decoration: none;
-    font-weight: 500;
+    font-weight: 600;
+    padding: 0.25rem 0.1rem;
 }
 
 .main-nav a:not(.btn):hover {
     color: var(--text);
 }
 
+.nav-user {
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-weight: 500;
+}
+
+.nav-logout {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+}
+
 .main-content {
     flex: 1;
-    padding-top: 1.75rem;
-    padding-bottom: 2.5rem;
+    padding-top: 2rem;
+    padding-bottom: 2.75rem;
 }
 
 .page-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    gap: 1rem 1.5rem;
+    margin-bottom: 1.75rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
 }
 
 .page-header h1 {
-    margin: 0 0 0.25rem;
-    font-size: 1.65rem;
+    margin: 0 0 0.3rem;
+    font-size: 1.7rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
 }
 
 .subtitle {
     margin: 0;
     color: var(--muted);
+    font-size: 0.95rem;
 }
 
 .btn {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
     padding: 0.55rem 1rem;
-    border-radius: 0.45rem;
+    border-radius: 0.5rem;
+    font: inherit;
+    font-size: 0.925rem;
     font-weight: 600;
+    line-height: 1.25;
     text-decoration: none;
-    border: 1px solid transparent;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
     cursor: pointer;
     text-align: center;
+}
+
+.btn:hover {
+    background: var(--bg);
+    border-color: #cbd5e1;
 }
 
 .btn-primary {
     background: var(--primary);
     color: #ffffff;
+    border-color: var(--primary);
 }
 
 .btn-primary:hover {
     background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    color: #ffffff;
 }
 
 .empty-state,
 .purchase-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    padding: 1.25rem;
+    border-radius: 0.75rem;
+    padding: 1.35rem 1.5rem;
 }
 
 .empty-state {
     text-align: center;
-    padding: 2.5rem 1.25rem;
+    padding: 2.75rem 1.5rem;
 }
 
+.empty-state h1,
 .empty-state h2 {
     margin-top: 0;
+    margin-bottom: 0.5rem;
+}
+
+.empty-state p {
+    margin: 0 auto 1.25rem;
+    max-width: 44ch;
+    color: var(--muted);
 }
 
 .purchase-list {
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
+    gap: 0.9rem;
 }
 
 .purchase-card {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 1rem;
+    gap: 1rem 1.5rem;
 }
 
 .purchase-info h2 {
-    margin: 0 0 0.25rem;
-    font-size: 1.1rem;
+    margin: 0 0 0.3rem;
+    font-size: 1.125rem;
+    line-height: 1.35;
 }
 
 .purchase-info a {
@@ -157,6 +216,7 @@ body {
 }
 
 .purchase-info a:hover {
+    color: var(--primary);
     text-decoration: underline;
 }
 
@@ -170,20 +230,23 @@ body {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 0.35rem;
+    gap: 0.4rem;
+    text-align: right;
 }
 
 .expiry-date {
     font-size: 0.9rem;
+    font-weight: 500;
     color: var(--muted);
 }
 
 .badge {
     display: inline-block;
-    padding: 0.2rem 0.6rem;
+    padding: 0.24rem 0.65rem;
     border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 700;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
 }
 
@@ -204,10 +267,14 @@ body {
 
 .site-footer {
     border-top: 1px solid var(--border);
-    padding: 1rem 0;
-    font-size: 0.85rem;
+    padding: 1.1rem 0;
+    font-size: 0.875rem;
     color: var(--muted);
     background: var(--surface);
+}
+
+.site-footer p {
+    margin: 0;
 }
 
 @media (max-width: 600px) {
@@ -219,125 +286,127 @@ body {
 
     .purchase-status {
         align-items: flex-start;
+        text-align: left;
     }
 
-    .btn {
+    .main-nav .btn {
         width: 100%;
     }
 }
 
-
-/* Add Purchased Item Form */
+/* Add / Edit Purchased Item & Auth Forms */
 
 .purchase-form {
     max-width: 720px;
-    margin-top: 24px;
-    padding: 30px;
-    background: white;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-
+    margin-top: 1.25rem;
+    padding: 1.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 0.65rem;
 }
 
 .purchase-form label {
     font-weight: 600;
-    color: #1f2937;
-    margin-top: 6px;
+    color: var(--text);
+    margin-top: 0.45rem;
 }
 
 .purchase-form input,
-.purchase-form select {
+.purchase-form select,
+.purchase-form textarea {
     width: 100%;
-    padding: 12px;
+    padding: 0.7rem 0.8rem;
+    background: var(--surface);
+    color: var(--text);
     border: 1px solid #cbd5e1;
-    border-radius: 8px;
+    border-radius: 0.5rem;
     font: inherit;
-    box-sizing: border-box;
 }
 
-.purchase-form input:focus,
-.purchase-form select:focus {
-    outline: 2px solid #2563eb;
-    outline-offset: 1px;
-}
-
-.purchase-form .form-actions {
+.purchase-form .form-actions,
+.form-actions {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 12px;
-    margin-top: 20px;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
 }
-
 
 /* Item Details Page */
 
 .purchase-card.item-details {
     display: block;
-    padding: 28px;
-    margin: 20px 0;
+    padding: 1.65rem;
+    margin: 0 0 1.25rem;
 }
 
 .purchase-card.item-details h2 {
-    margin: 0 0 22px;
+    margin: 0 0 1.1rem;
+    font-size: 1.2rem;
 }
-
-/* Purchase information grid */
 
 .details-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 1rem;
     margin: 0;
 }
 
 .details-list > div {
     display: block;
     min-width: 0;
-    padding: 16px;
-    background: #f8fafc;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
+    padding: 0.95rem 1.05rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
 }
 
 .details-list dt {
-    margin-bottom: 6px;
-    font-size: 13px;
-    font-weight: 500;
-    color: #64748b;
+    margin-bottom: 0.35rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
 }
 
 .details-list dd {
     margin: 0;
-    font-size: 15px;
+    font-size: 0.975rem;
     font-weight: 600;
-    color: #111827;
+    color: var(--text);
     overflow-wrap: anywhere;
 }
 
-/* Responsive layout */
+.purchase-card.item-details details > summary {
+    list-style: none;
+}
+
+.purchase-card.item-details details[open] > summary {
+    margin-bottom: 1rem;
+}
 
 @media (max-width: 640px) {
     .details-list {
         grid-template-columns: 1fr;
     }
 
-    .purchase-card.item-details {
-        padding: 18px;
+    .purchase-form {
+        padding: 1.25rem;
     }
 }
+
 /* Purchase Documents */
 
 .document-list {
-    margin-bottom: 24px;
+    margin-bottom: 1.5rem;
 }
 
 .document-list h3,
 .document-upload h3 {
-    margin: 0 0 12px;
+    margin: 0 0 0.75rem;
     font-size: 1rem;
     color: var(--text);
 }
@@ -348,18 +417,18 @@ body {
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 0.65rem;
 }
 
 .document-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
+    gap: 0.75rem 1rem;
+    padding: 0.8rem 0.95rem;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0.5rem;
 }
 
 .document-name {
@@ -375,7 +444,7 @@ body {
 
 .document-actions {
     display: flex;
-    gap: 12px;
+    gap: 0.85rem;
     white-space: nowrap;
 }
 
@@ -397,8 +466,8 @@ body {
 .upload-form .form-group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-bottom: 14px;
+    gap: 0.4rem;
+    margin-bottom: 0.9rem;
 }
 
 .upload-form label {
@@ -407,10 +476,10 @@ body {
 }
 
 .upload-form input[type="file"] {
-    padding: 8px;
+    padding: 0.55rem 0.65rem;
     background: var(--bg);
     border: 1px solid #cbd5e1;
-    border-radius: 8px;
+    border-radius: 0.5rem;
     font: inherit;
 }
 
@@ -419,4 +488,60 @@ body {
         flex-direction: column;
         align-items: flex-start;
     }
+}
+
+/* Status Notes, Alerts & Danger Zone */
+
+.form-error {
+    background: var(--expired-bg);
+    color: var(--expired-text);
+    padding: 0.85rem 1rem;
+    border-radius: 0.5rem;
+    border: 1px solid #fecaca;
+    margin-bottom: 1rem;
+    font-weight: 500;
+}
+
+.status-note {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--soon-text);
+}
+
+.delete-summary {
+    cursor: pointer;
+}
+
+.delete-warning {
+    margin: 0 0 0.65rem;
+    color: var(--muted);
+}
+
+.delete-confirm-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.delete-confirm-label input[type="checkbox"] {
+    width: auto;
+    margin-top: 0.2rem;
+    flex: 0 0 auto;
+}
+
+.btn-danger {
+    background: var(--expired-bg);
+    color: var(--expired-text);
+    border-color: #fca5a5;
+}
+
+.btn-danger:hover {
+    background: #fecaca;
+    border-color: #f87171;
+    color: var(--expired-text);
 }

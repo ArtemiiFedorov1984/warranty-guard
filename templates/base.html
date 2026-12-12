@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -15,7 +15,7 @@
                 <a href="{{ url_for('dashboard') }}">My Purchases</a>
                 <a href="/items/new" class="btn btn-primary">+ Add Item</a>
                 <span class="nav-user">{{ current_user.email }}</span>
-                <form action="{{ url_for('auth.logout') }}" method="POST" class="nav-logout" style="margin: 0;">
+                <form action="{{ url_for('auth.logout') }}" method="POST" class="nav-logout">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn">Log Out</button>
                 </form>
@@ -33,7 +33,7 @@
 
     <footer class="site-footer">
         <div class="container">
-            <p>Warranty Guard &mdash; Local Single-User Prototype (Sprint 1)</p>
+            <p>Warranty Guard &mdash; Purchase &amp; Warranty Tracker</p>
         </div>
     </footer>
 

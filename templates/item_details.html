@@ -1,5 +1,4 @@
-﻿
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}{{ item.name }} - Warranty Guard{% endblock %}
 
@@ -81,10 +80,10 @@
         <div>
             <dt>Warranty Status</dt>
             <dd>
-                {{ item.status }}
+                <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{{ item.status }}</span>
 
                 {% if item.status == "Expiring Soon" %}
-                    <small style="display: block; margin-top: 6px; color: #92400e;">
+                    <small class="status-note">
                         {{ item.days_remaining }} days left
                     </small>
                 {% endif %}
@@ -113,16 +112,16 @@
 
 <section class="purchase-card item-details">
     <details>
-        <summary class="btn">Delete Item</summary>
+        <summary class="btn btn-danger delete-summary">Delete Item</summary>
 
         <h2>Delete Purchase</h2>
 
-        <p>
+        <p class="delete-warning">
             Are you sure you want to delete
             <strong>{{ item.name }}</strong>?
         </p>
 
-        <p>
+        <p class="delete-warning">
             This will permanently delete the purchase
             and all associated documents.
             This action cannot be undone.
@@ -134,16 +133,16 @@
             <input type="hidden" name="csrf_token"
                    value="{{ csrf_token() }}">
 
-            <label>
+            <label class="delete-confirm-label">
                 <input type="checkbox"
                        name="confirm_delete"
                        value="yes"
                        required>
-                I understand and confirm the permanent deletion.
+                <span>I understand and confirm the permanent deletion.</span>
             </label>
 
             <div class="form-actions">
-                <button type="submit" class="btn">
+                <button type="submit" class="btn btn-danger">
                     Permanently Delete Item
                 </button>
             </div>
@@ -152,4 +151,3 @@
 </section>
 
 {% endblock %}
-
