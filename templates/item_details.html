@@ -111,7 +111,45 @@
     </a>
 </div>
 
+<section class="purchase-card item-details">
+    <details>
+        <summary class="btn">Delete Item</summary>
 
+        <h2>Delete Purchase</h2>
+
+        <p>
+            Are you sure you want to delete
+            <strong>{{ item.name }}</strong>?
+        </p>
+
+        <p>
+            This will permanently delete the purchase
+            and all associated documents.
+            This action cannot be undone.
+        </p>
+
+        <form action="{{ url_for('delete_item', item_id=item.id) }}"
+              method="POST">
+
+            <input type="hidden" name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <label>
+                <input type="checkbox"
+                       name="confirm_delete"
+                       value="yes"
+                       required>
+                I understand and confirm the permanent deletion.
+            </label>
+
+            <div class="form-actions">
+                <button type="submit" class="btn">
+                    Permanently Delete Item
+                </button>
+            </div>
+        </form>
+    </details>
+</section>
 
 {% endblock %}
 

@@ -570,3 +570,28 @@ def test_delete_rejects_unsafe_document_path(env):
     ) == "Protected content"
 
     assert file_path.is_file()
+
+def test_item_details_displays_delete_form(env):
+    item_id = env["item_id"]
+
+    response = env["client"].get(f"/items/{item_id}")
+
+    assert response.status_code == 200
+
+    body = response.get_data(as_text=True)
+
+    assert "Delete Item" in body
+    assert "Permanently Delete Item" in body
+    assert "This action cannot be undone." in body
+
+    assert f'action="/items/{item_id}/delete"' in body
+
+    checkbox = re.search(
+        r'<input\b[^>]*\bname="confirm_delete"[^>]*>',
+        body,
+    )
+
+    assert checkbox is not None
+    assert 'type="checkbox"' in checkbox.group(0)
+    assert 'value="yes"' in checkbox.group(0)
+    assert re.search(r"\brequired\b", checkbox.group(0))
