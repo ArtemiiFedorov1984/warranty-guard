@@ -193,6 +193,90 @@ def get_purchase_for_user(purchase_id: int, user_id: int) -> dict | None:
         (purchase_id, user_id),
     )
 
+def update_purchase_for_user(
+    purchase_id: int,
+    user_id: int,
+    data: dict,
+) -> bool:
+    """Update a purchase only if it belongs to the given user."""
+    if not _valid_user_id(user_id):
+        return False
+
+    values = {
+        field: data[field]
+        for field in PURCHASE_FIELDS
+    }
+
+    values["purchase_id"] = purchase_id
+    values["user_id"] = user_id
+
+    with closing(get_connection()) as connection:
+        with connection:
+            cursor = connection.execute(
+                """
+                UPDATE purchases
+                SET
+                    name = :name,
+                    category = :category,
+                    brand = :brand,
+                    model = :model,
+                    purchase_date = :purchase_date,
+                    warranty_months = :warranty_months,
+                    retailer = :retailer,
+                    price = :price
+                WHERE id = :purchase_id
+                  AND user_id = :user_id
+                """,
+                values,
+            )
+
+        return cursor.rowcount == 1
+
+def delete_purchase_for_user(
+    purchase_id: int,
+    user_id: int,
+) -> list[str] | None:
+    """Delete an owned purchase and return its stored document filenames."""
+    if not _valid_user_id(user_id):
+        return None
+
+    with closing(get_connection()) as connection:
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+
+            purchase = connection.execute(
+                """
+                SELECT id FROM purchases
+                WHERE id = ? AND user_id = ?
+                """,
+                (purchase_id, user_id),
+            ).fetchone()
+
+            if purchase is None:
+                return None
+
+            documents = connection.execute(
+                """
+                SELECT stored_filename FROM documents
+                WHERE purchase_id = ?
+                """,
+                (purchase_id,),
+            ).fetchall()
+
+            connection.execute(
+                """
+                DELETE FROM purchases
+                WHERE id = ? AND user_id = ?
+                """,
+                (purchase_id, user_id),
+            )
+
+            filenames = [
+                document["stored_filename"]
+                for document in documents
+            ]
+
+        return filenames
 
 def get_document_for_user(doc_id: int, user_id: int) -> dict | None:
     """Return document metadata only if its purchase is owned by user_id."""

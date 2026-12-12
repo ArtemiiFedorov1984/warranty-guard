@@ -1,16 +1,23 @@
 
 {% extends "base.html" %}
 
-{% block title %}Add Item - Warranty Guard{% endblock %}
+{% block title %}
+{{ "Edit Item" if edit_mode else "Add Item" }} - Warranty Guard
+{% endblock %}
 
 {% block content %}
 {% set values = form or {} %}
 
 <section class="page-header">
     <div>
-        <h1>Add Purchased Item</h1>
+        <h1>{{ "Edit Purchased Item" if edit_mode else "Add Purchased Item" }}</h1>
+
         <p class="subtitle">
-            Enter your purchase information.
+            {% if edit_mode %}
+                Update your purchase information.
+            {% else %}
+                Enter your purchase information.
+            {% endif %}
         </p>
     </div>
 </section>
@@ -22,7 +29,8 @@
 </div>
 {% endif %}
 
-<form action="/items" method="POST" class="purchase-form">
+<form action="{{ url_for('edit_item', item_id=item_id) if edit_mode else url_for('save_item') }}"
+      method="POST" class="purchase-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
     <label for="name">Product Name *</label>
@@ -63,9 +71,10 @@
            name="price" min="0" step="0.01" value="{{ values.get('price', '') }}">
 
     <div class="form-actions">
-        <a href="/" class="btn">Cancel</a>
+        <a href="{{ url_for('item_details', item_id=item_id) if edit_mode else url_for('dashboard') }}"
+            class="btn">Cancel</a>
         <button type="submit" class="btn btn-primary">
-            Save Item
+            {{ "Save Changes" if edit_mode else "Save Item" }}
         </button>
     </div>
 
