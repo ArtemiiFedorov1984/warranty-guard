@@ -1,8 +1,7 @@
-<section class="document-upload" aria-labelledby="upload-heading">
+﻿<section class="document-upload" aria-labelledby="upload-heading">
     <h3 id="upload-heading">Attach Receipt or Warranty Document</h3>
     {% if upload_error %}
-    <div class="form-error" role="alert"
-         style="background: var(--expired-bg); color: var(--expired-text); padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">
+    <div class="form-error" role="alert">
         {{ upload_error }}
     </div>
     {% endif %}

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}My Purchases - Warranty Guard{% endblock %}
 
@@ -28,8 +28,8 @@
             <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{{ item.status }}</span>
             {% endif %}
         {% if item.status == "Expiring Soon" %}
-            <small style="display: block; margin-top: 5px; color: #92400e;">
-                
+            <small class="status-note">
+
                 {% if item.days_remaining == 0 %}
                     Expires today
                 {% elif item.days_remaining == 1 %}
