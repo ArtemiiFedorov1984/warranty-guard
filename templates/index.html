@@ -14,7 +14,7 @@
 {% if purchases %}
 <div class="purchase-list">
     {% for item in purchases %}
-    <article class="purchase-card">
+    <article class="purchase-card status-{{ item.status | lower | replace(' ', '-') }}">
         <div class="purchase-info">
             <h2><a href="/items/{{ item.id }}">{{ item.name }}</a></h2>
             <p class="meta">{{ item.category }} &bull; Purchased {{ item.purchase_date }}</p>
@@ -25,21 +25,9 @@
             <span class="expiry-date">Expires {{ item.expiration_date }}</span>
             {% endif %}
             {% if item.status %}
-            <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{{ item.status }}</span>
+            <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{% if item.status == "Expiring Soon" %}&#9888; {% endif %}{{ item.status }}</span>
             {% endif %}
-        {% if item.status == "Expiring Soon" %}
-            <small class="status-note">
-
-                {% if item.days_remaining == 0 %}
-                    Expires today
-                {% elif item.days_remaining == 1 %}
-                    1 day left
-                {% else %}
-                    {{ item.days_remaining }} days left
-                {% endif %}
-
-            </small>
-        {% endif %}
+            {% include "_remaining_days.html" %}
         </div>
         {% endif %}
     </article>

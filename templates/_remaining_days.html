@@ -1,0 +1,13 @@
+{# Remaining warranty days for Active and Expiring Soon items (SCRUM-22).
+   Expired items show no day count, so a negative number is never displayed. #}
+{% if item.status != "Expired" %}
+<small class="status-note status-note-{{ item.status | lower | replace(' ', '-') }}">
+    {% if item.days_remaining == 0 %}
+        Expires today
+    {% elif item.days_remaining == 1 %}
+        1 day remaining
+    {% else %}
+        {{ item.days_remaining }} days remaining
+    {% endif %}
+</small>
+{% endif %}

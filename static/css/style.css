@@ -204,6 +204,13 @@ body {
     gap: 1rem 1.5rem;
 }
 
+/* SCRUM-22: highlight purchases whose warranty is about to expire. The badge
+   text and warning icon carry the meaning, so colour is not the only cue. */
+.purchase-card.status-expiring-soon {
+    border-left: 5px solid var(--soon-text);
+    background: var(--soon-bg);
+}
+
 .purchase-info h2 {
     margin: 0 0 0.3rem;
     font-size: 1.125rem;
@@ -508,6 +515,11 @@ body {
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--soon-text);
+}
+
+/* Active items show remaining days too, without the warning colour. */
+.status-note-active {
+    color: var(--muted);
 }
 
 .delete-summary {
