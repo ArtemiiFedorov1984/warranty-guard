@@ -118,6 +118,41 @@ def item_path(client, login):
     return f"/items/{item_id}"
 
 
+@pytest.mark.parametrize("path", ["/login", "/register", "/", "/items/new"])
+def test_shared_back_to_top_control(client, login, path):
+    if path in ("/", "/items/new"):
+        login(client)
+    response = client.get(path)
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    page = LayoutParser(html)
+    (button,) = page.find("button", id="back-to-top")
+    assert button["type"] == "button"
+    assert button["aria-label"] == "Back to top"
+    assert "hidden" in button and "disabled" not in button and "tabindex" not in button
+    assert page.find("a", href="/", **{"class": "brand"})
+
+    start = html.index("<button", html.index("</footer>"))
+    end = html.index("</button>", start)
+    control = LayoutParser(html[start:end])
+    assert control.find("button") == [button]
+    assert control.find("svg", **{"aria-hidden": "true"})
+    assert LayoutParser(html[end:]).find("script", src="/static/js/main.js")
+
+
+def test_item_id_is_kept_in_destinations_but_not_displayed(client, item_path):
+    dashboard = LayoutParser(main_content(client.get("/")))
+    (card,) = dashboard.find("a", href=item_path)
+    html = main_content(client.get(card["href"]))
+    assert "Item ID" not in html
+    item_id = item_path.rsplit("/", 1)[-1]
+    assert f"#{item_id}" not in html
+    page = LayoutParser(html)
+    assert page.find("a", href=f"{item_path}/edit")
+    assert page.find("form", action=f"{item_path}/documents", method="post")
+    assert page.find("form", action=f"{item_path}/delete", method="POST")
+
+
 def test_details_hierarchy_links_and_explicit_deletion(client, item_path):
     html = main_content(client.get(item_path))
     order = [
