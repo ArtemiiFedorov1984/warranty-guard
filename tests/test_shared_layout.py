@@ -69,8 +69,15 @@ def test_member_header_keeps_actions_and_csrf(client, login, path):
     header = html[html.index("<header"):html.index("</header>")]
     page = LayoutParser(header)
     assert email in header
-    assert page.find("a", href="/items/new")
-    assert page.find("a", href=path, **{"aria-current": "page"})
+    assert "My Purchases" in header
+    assert page.find("a", href="/")
+    assert not page.find("a", href="/items/new")
+    if path == "/":
+        assert page.find("a", href="/", **{"aria-current": "page"})
+        assert len(LayoutParser(html).find("a", href="/items/new")) == 1
+    else:
+        assert not page.find("a", **{"aria-current": "page"})
+        assert LayoutParser(html).find("form", action="/items", method="POST")
     assert not page.find("a", href="/register")
     assert page.find("form", action="/logout", method="POST")
     with client.session_transaction() as session:

@@ -1,4 +1,5 @@
 ﻿import math
+from collections import Counter
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -16,6 +17,7 @@ from database import (
 from warranty import (
     calculate_expiration_date,
     get_days_remaining,
+    get_warranty_coverage_percent,
     get_warranty_status,
     sort_by_warranty_priority,
 )
@@ -54,16 +56,19 @@ def dashboard():
     # Only the signed-in user's purchases; legacy (unowned) ones never match.
     purchases = list_purchases_for_user(current_user_id())
     today = date.today()
+    status_counts = Counter()
 
     for item in purchases:
-        expiration_date = calculate_expiration_date(
-            item["purchase_date"],
-            item["warranty_months"]
-        )
+        purchase_date = date.fromisoformat(item["purchase_date"])
+        expiration_date = calculate_expiration_date(purchase_date, item["warranty_months"])
 
         item["expiration_date"] = expiration_date.isoformat()
         item["status"] = get_warranty_status(expiration_date, today)
         item["days_remaining"] = get_days_remaining(expiration_date, today)
+        item["coverage_percent"] = get_warranty_coverage_percent(
+            purchase_date, expiration_date, item["days_remaining"]
+        )
+        status_counts[item["status"]] += 1
 
     # SCRUM-22: Expiring Soon first, then Active, then Expired; earliest
     # expiration date first within each group.
@@ -71,7 +76,8 @@ def dashboard():
 
     return render_template(
         "index.html",
-        purchases=purchases
+        purchases=purchases,
+        status_counts=status_counts,
     )
 
 

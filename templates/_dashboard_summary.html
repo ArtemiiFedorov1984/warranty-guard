@@ -1,0 +1,30 @@
+{% macro statistic(label, count, tone) %}
+<div class="summary-card summary-{{ tone }}">
+    <dt>
+        {{ label }}
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+             stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            {{ caller() }}
+        </svg>
+    </dt>
+    <dd>{{ count }}</dd>
+</div>
+{% endmacro %}
+
+<dl class="dashboard-summary" aria-label="Warranty summary">
+    {% call statistic("Total Purchases", purchases | length, "total") %}
+        <path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>
+    {% endcall %}
+    {% call statistic("Active Warranties", status_counts["Active"], "active") %}
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M8 12l3 3 5-6"/>
+    {% endcall %}
+    {% call statistic("Expiring Soon", status_counts["Expiring Soon"], "soon") %}
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l3 2"/>
+    {% endcall %}
+    {% call statistic("Expired Warranties", status_counts["Expired"], "expired") %}
+        <rect x="3" y="5" width="18" height="16" rx="2"/>
+        <path d="M7 3v4M17 3v4M3 10h18M10 14l4 4M14 14l-4 4"/>
+    {% endcall %}
+</dl>

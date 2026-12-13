@@ -3,41 +3,28 @@
 {% block title %}My Purchases - Warranty Guard{% endblock %}
 
 {% block content %}
-<section class="page-header">
-    <div>
-        <h1>My Purchases</h1>
-        <p class="subtitle">Manage saved items, receipts, and upcoming warranty expiration dates.</p>
-    </div>
-    <a href="/items/new" class="btn btn-primary">+ Add Item</a>
+<section class="page-header dashboard-heading">
+    <h1>My Purchases</h1>
+    <a href="{{ url_for('add_item') }}" class="btn btn-primary">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        Add Item
+    </a>
 </section>
+
+{% include "_dashboard_summary.html" %}
 
 {% if purchases %}
 <div class="purchase-list">
     {% for item in purchases %}
-    <article class="purchase-card status-{{ item.status | lower | replace(' ', '-') }}">
-        <div class="purchase-info">
-            <h2><a href="/items/{{ item.id }}">{{ item.name }}</a></h2>
-            <p class="meta">{{ item.category }} &bull; Purchased {{ item.purchase_date }}</p>
-        </div>
-        {% if item.expiration_date or item.status %}
-        <div class="purchase-status">
-            {% if item.expiration_date %}
-            <span class="expiry-date">Expires {{ item.expiration_date }}</span>
-            {% endif %}
-            {% if item.status %}
-            <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{% if item.status == "Expiring Soon" %}&#9888; {% endif %}{{ item.status }}</span>
-            {% endif %}
-            {% include "_remaining_days.html" %}
-        </div>
-        {% endif %}
-    </article>
+        {% include "_purchase_card.html" %}
     {% endfor %}
 </div>
 {% else %}
-<div class="empty-state">
+<section class="empty-state dashboard-empty">
     <h2>No purchases yet</h2>
-    <p>Your saved items and calculated warranty expiration dates will appear here.</p>
-    <a href="/items/new" class="btn btn-primary">+ Add Your First Item</a>
-</div>
+    <p>Add your first purchase to track its warranty dates and keep receipts and documents together.</p>
+</section>
 {% endif %}
 {% endblock %}

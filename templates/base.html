@@ -19,10 +19,6 @@
                 {% if current_user %}
                 <a href="{{ url_for('dashboard') }}" class="nav-link nav-purchases"
                    {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>My Purchases</a>
-                <a href="{{ url_for('add_item') }}" class="btn btn-primary"
-                   {% if request.endpoint in ('add_item', 'save_item') %}aria-current="page"{% endif %}>
-                    <span class="nav-plus" aria-hidden="true">+</span> Add Item
-                </a>
                 {% else %}
                 <a href="{{ url_for('auth.login') }}" class="nav-link"
                    {% if request.endpoint in ('auth.login', 'auth.login_submit') %}aria-current="page"{% endif %}>Log In</a>
