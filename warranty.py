@@ -27,16 +27,20 @@ def calculate_expiration_date(purchase_date: str | date, warranty_months: int) -
     return date(year, month, day)
 
 
-
-def get_warranty_status(expiration_date: str | date, today: date | None = None) -> str:
-    """Return Active, Expiring Soon, or Expired."""
+def get_days_remaining(expiration_date: str | date, today: date | None = None) -> int:
+    """Days until expiration (0 = expires today, negative = already expired)."""
     if isinstance(expiration_date, str):
         expiration_date = date.fromisoformat(expiration_date)
 
     if today is None:
         today = date.today()
 
-    days_remaining = (expiration_date - today).days
+    return (expiration_date - today).days
+
+
+def get_warranty_status(expiration_date: str | date, today: date | None = None) -> str:
+    """Return Active, Expiring Soon, or Expired."""
+    days_remaining = get_days_remaining(expiration_date, today)
 
     if days_remaining < 0:
         return "Expired"
@@ -45,3 +49,23 @@ def get_warranty_status(expiration_date: str | date, today: date | None = None) 
         return "Expiring Soon"
 
     return "Active"
+
+
+STATUS_PRIORITY = {"Expiring Soon": 0, "Active": 1, "Expired": 2}
+
+
+def sort_by_warranty_priority(purchases, today=None, expiration_key="expiration_date"):
+    """Order purchases: Expiring Soon, then Active, then Expired.
+
+    Within each group the earliest expiration date comes first (SCRUM-22).
+    """
+    if today is None:
+        today = date.today()
+
+    def sort_key(purchase):
+        expiration = purchase[expiration_key]
+        if isinstance(expiration, str):
+            expiration = date.fromisoformat(expiration)
+        return (STATUS_PRIORITY[get_warranty_status(expiration, today)], expiration)
+
+    return sorted(purchases, key=sort_key)

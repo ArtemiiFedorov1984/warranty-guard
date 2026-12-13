@@ -13,7 +13,12 @@ from database import (
     update_purchase_for_user,
     delete_purchase_for_user,
 )
-from warranty import calculate_expiration_date, get_warranty_status
+from warranty import (
+    calculate_expiration_date,
+    get_days_remaining,
+    get_warranty_status,
+    sort_by_warranty_priority,
+)
 from document_upload import document_upload_bp, format_size_limit, wants_json_response
 from document_view import document_view_bp, list_purchase_documents
 from auth import current_user_id, init_app as init_auth
@@ -48,6 +53,7 @@ def health():
 def dashboard():
     # Only the signed-in user's purchases; legacy (unowned) ones never match.
     purchases = list_purchases_for_user(current_user_id())
+    today = date.today()
 
     for item in purchases:
         expiration_date = calculate_expiration_date(
@@ -56,8 +62,12 @@ def dashboard():
         )
 
         item["expiration_date"] = expiration_date.isoformat()
-        item["status"] = get_warranty_status(expiration_date)
-        item["days_remaining"] = (expiration_date - date.today()).days
+        item["status"] = get_warranty_status(expiration_date, today)
+        item["days_remaining"] = get_days_remaining(expiration_date, today)
+
+    # SCRUM-22: Expiring Soon first, then Active, then Expired; earliest
+    # expiration date first within each group.
+    purchases = sort_by_warranty_priority(purchases, today)
 
     return render_template(
         "index.html",
@@ -79,8 +89,9 @@ def render_item_details(item_id: int, upload_error: str | None = None, status: i
     )
 
     item["expiration_date"] = expiration_date.isoformat()
-    item["status"] = get_warranty_status(expiration_date)
-    item["days_remaining"] = (expiration_date - date.today()).days
+    today = date.today()
+    item["status"] = get_warranty_status(expiration_date, today)
+    item["days_remaining"] = get_days_remaining(expiration_date, today)
     documents = list_purchase_documents(item_id)
 
     return render_template(

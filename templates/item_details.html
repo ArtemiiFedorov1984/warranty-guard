@@ -80,13 +80,9 @@
         <div>
             <dt>Warranty Status</dt>
             <dd>
-                <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{{ item.status }}</span>
+                <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{% if item.status == "Expiring Soon" %}&#9888; {% endif %}{{ item.status }}</span>
 
-                {% if item.status == "Expiring Soon" %}
-                    <small class="status-note">
-                        {{ item.days_remaining }} days left
-                    </small>
-                {% endif %}
+                {% include "_remaining_days.html" %}
             </dd>
         </div>
     </dl>
