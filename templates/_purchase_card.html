@@ -1,0 +1,30 @@
+{% set status_key = item.status | lower | replace(' ', '-') %}
+<article>
+    <a class="purchase-card purchase-link status-{{ status_key }}"
+       href="{{ url_for('item_details', item_id=item.id) }}"
+       aria-labelledby="purchase-{{ item.id }} badge-{{ item.id }}"
+       aria-describedby="dates-{{ item.id }}">
+        <div class="purchase-info">
+            <h2 id="purchase-{{ item.id }}">{{ item.name }}</h2>
+            <p class="meta">
+                <span>{{ item.category }}</span>
+                <span>Purchased <time datetime="{{ item.purchase_date }}">{{ item.purchase_date | display_date }}</time></span>
+            </p>
+        </div>
+        <div class="purchase-coverage">
+            <div class="coverage-dates" id="dates-{{ item.id }}">
+                {% include "_remaining_days.html" %}
+                <span class="expiry-date">
+                    {{ "Expired on" if item.status == "Expired" else "Expires" }}
+                    <time datetime="{{ item.expiration_date }}">{{ item.expiration_date | display_date }}</time>
+                </span>
+            </div>
+            {% include "_warranty_progress.html" %}
+        </div>
+        {% include "_warranty_badge.html" %}
+        <svg class="purchase-chevron" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M7 4.5l5.5 5.5L7 15.5" fill="none" stroke="currentColor"
+                  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+    </a>
+</article>

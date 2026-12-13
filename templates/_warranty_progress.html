@@ -1,0 +1,3 @@
+<progress class="warranty-progress progress-{{ item.status | lower | replace(' ', '-') }}"
+          max="100" value="{{ item.coverage_percent }}"
+          aria-label="Warranty coverage left for {{ item.name }}">{{ item.coverage_percent | round(2) }}%</progress>

@@ -1,10 +1,13 @@
 """Tests for document listing, inline viewing, and downloading (SCRUM-19)."""
 
+from contextlib import closing
+from datetime import date
+
 from flask import Flask
 import pytest
 
 import database
-from document_view import document_view_bp
+from document_view import display_date, document_view_bp
 
 
 @pytest.fixture
@@ -96,6 +99,40 @@ def test_list_documents_html_fragment(view_app, purchase_with_docs):
     empty_resp = client.get(f"/items/{other_id}/documents?format=html")
     assert empty_resp.status_code == 200
     assert b"No documents attached yet." in empty_resp.data
+
+
+def test_fragment_preserves_upload_time_and_file_actions(view_app, purchase_with_docs):
+    test_app, _ = view_app
+    purchase_id, _, doc_id, _ = purchase_with_docs
+    timestamp = "2026-12-14 23:59:58"
+    with closing(database.get_connection()) as connection:
+        connection.execute("UPDATE documents SET uploaded_at = ? WHERE id = ?", (timestamp, doc_id))
+        connection.commit()
+
+    client = test_app.test_client()
+    path = f"/items/{purchase_id}/documents"
+    html = client.get(f"{path}?format=html").get_data(as_text=True)
+    assert f'<time datetime="{timestamp}">14 Dec 2026 at 23:59:58</time>' in html
+    assert f'href="/documents/{doc_id}"' in html
+    assert f'href="/documents/{doc_id}?download=1"' in html
+    assert 'target="_blank" rel="noopener"' in html
+    assert 'aria-label="Download monitor_receipt.pdf"' in html
+    assert client.get(path).get_json()["documents"][0]["uploaded_at"] == timestamp
+    assert database.get_document(doc_id)["uploaded_at"] == timestamp
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("2026-12-14", "14 Dec 2026"),
+    ("2024-02-29", "29 Feb 2024"),
+    ("2026-01-01T00:01:00+14:00", "1 Jan 2026"),
+    (date(9999, 12, 31), "31 Dec 9999"),
+    ("2025-02-29", "—"),
+    ("invalid", "—"),
+    ("", "—"),
+    (None, "—"),
+])
+def test_display_date_preserves_calendar_day_or_returns_placeholder(value, expected):
+    assert display_date(value) == expected
 
 
 def test_list_documents_missing_purchase_returns_404(view_app):

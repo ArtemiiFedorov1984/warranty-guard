@@ -1,19 +1,34 @@
-<section class="document-list" aria-labelledby="documents-heading">
-    <h3 id="documents-heading">Attached Documents</h3>
-    {% if documents %}
-    <ul class="documents-items">
-        {% for doc in documents %}
-        <li class="document-row">
-            <span class="document-name">{{ doc.original_filename }}</span>
-            <span class="document-meta">Uploaded {{ doc.uploaded_at }}</span>
-            <span class="document-actions">
-                <a href="/documents/{{ doc.id }}" target="_blank" rel="noopener">View</a>
-                <a href="/documents/{{ doc.id }}?download=1">Download</a>
-            </span>
-        </li>
-        {% endfor %}
-    </ul>
-    {% else %}
-    <p class="empty-documents">No documents attached yet.</p>
-    {% endif %}
-</section>
+<h2 id="documents-heading">Documents</h2>
+{% if documents %}
+<ul class="documents-items">
+    {% for doc in documents %}
+    <li class="document-row">
+        <div class="document-info">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h4"/>
+            </svg>
+            <div>
+                <bdi class="document-name">{{ doc.original_filename }}</bdi>
+                <p class="document-meta">
+                    {% set uploaded = doc.uploaded_at | display_date(include_time=true) %}
+                    {% if uploaded != "—" %}
+                    Uploaded <time datetime="{{ doc.uploaded_at }}">{{ uploaded }}</time>
+                    {% else %}
+                    Upload date unavailable
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        <div class="document-actions">
+            <a href="{{ url_for('document_view.view_document', doc_id=doc.id) }}"
+               target="_blank" rel="noopener" aria-label="View {{ doc.original_filename }} in a new tab">View</a>
+            <a href="{{ url_for('document_view.view_document', doc_id=doc.id, download=1) }}"
+               aria-label="Download {{ doc.original_filename }}">Download</a>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="empty-documents">No documents attached yet.</p>
+{% endif %}

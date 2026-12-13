@@ -1,16 +1,15 @@
-<section class="document-upload" aria-labelledby="upload-heading">
-    <h3 id="upload-heading">Attach Receipt or Warranty Document</h3>
+<form action="{{ url_for('document_upload.upload_document', purchase_id=item.id) }}"
+      method="post" enctype="multipart/form-data" class="upload-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="document">Attach a receipt or warranty document</label>
+    <p class="field-help" id="document-help">PDF, PNG, JPG, JPEG or WEBP up to 5 MB.</p>
     {% if upload_error %}
-    <div class="form-error" role="alert">
-        {{ upload_error }}
-    </div>
+    <div class="form-error" role="alert" id="upload-error">{{ upload_error }}</div>
     {% endif %}
-    <form action="/items/{{ item.id }}/documents" method="post" enctype="multipart/form-data" class="upload-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="form-group">
-            <label for="document">Select file (PDF, PNG, JPG, WEBP &mdash; max 5 MB)</label>
-            <input type="file" id="document" name="document" accept=".pdf,.png,.jpg,.jpeg,.webp" required>
-        </div>
+    <div class="upload-controls">
+        <input type="file" id="document" name="document" accept=".pdf,.png,.jpg,.jpeg,.webp" required
+               aria-describedby="document-help{% if upload_error %} upload-error{% endif %}"
+               {% if upload_error %}aria-invalid="true"{% endif %}>
         <button type="submit" class="btn btn-primary">Upload Document</button>
-    </form>
-</section>
+    </div>
+</form>

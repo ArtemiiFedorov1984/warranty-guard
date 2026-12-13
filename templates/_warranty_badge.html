@@ -1,0 +1,4 @@
+<span class="badge badge-{{ item.status | lower | replace(' ', '-') }}" id="badge-{{ item.id }}">
+    {%- if item.status == "Expiring Soon" -%}
+        <span aria-hidden="true">&#9888;</span>
+    {% endif %}{{ item.status }}</span>

@@ -38,6 +38,16 @@ def get_days_remaining(expiration_date: str | date, today: date | None = None) -
     return (expiration_date - today).days
 
 
+def get_warranty_coverage_percent(
+    purchase_date: date, expiration_date: date, days_remaining: int
+) -> float:
+    """Share of the original calendar interval left, using the displayed day count."""
+    duration = (expiration_date - purchase_date).days
+    if duration <= 0:
+        return 0
+    return min(100, max(0, 100 * days_remaining / duration))
+
+
 def get_warranty_status(expiration_date: str | date, today: date | None = None) -> str:
     """Return Active, Expiring Soon, or Expired."""
     days_remaining = get_days_remaining(expiration_date, today)
