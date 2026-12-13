@@ -8,7 +8,7 @@
             <h2 id="purchase-{{ item.id }}">{{ item.name }}</h2>
             <p class="meta">
                 <span>{{ item.category }}</span>
-                <span>Purchased <time datetime="{{ item.purchase_date }}">{{ item.purchase_date }}</time></span>
+                <span>Purchased <time datetime="{{ item.purchase_date }}">{{ item.purchase_date | display_date }}</time></span>
             </p>
         </div>
         <div class="purchase-coverage">
@@ -16,15 +16,12 @@
                 {% include "_remaining_days.html" %}
                 <span class="expiry-date">
                     {{ "Expired on" if item.status == "Expired" else "Expires" }}
-                    <time datetime="{{ item.expiration_date }}">{{ item.expiration_date }}</time>
+                    <time datetime="{{ item.expiration_date }}">{{ item.expiration_date | display_date }}</time>
                 </span>
             </div>
             {% include "_warranty_progress.html" %}
         </div>
-        <span class="badge badge-{{ status_key }}" id="badge-{{ item.id }}">
-            {%- if item.status == "Expiring Soon" -%}
-                <span aria-hidden="true">&#9888;</span>
-            {% endif %}{{ item.status }}</span>
+        {% include "_warranty_badge.html" %}
         <svg class="purchase-chevron" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M7 4.5l5.5 5.5L7 15.5" fill="none" stroke="currentColor"
                   stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>

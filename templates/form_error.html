@@ -1,13 +1,9 @@
-{% extends "base.html" %}
+{% extends "_centered_panel.html" %}
 
-{% block title %}Request Rejected - Warranty Guard{% endblock %}
-
-{% block content %}
-
-<div class="form-error" role="alert">
-    {{ message }}
-</div>
-
-<a href="{{ url_for('dashboard') if current_user else url_for('auth.login') }}" class="btn">Back</a>
-
+{% block heading %}Request Rejected{% endblock %}
+{% block panel_content %}
+<div class="form-error" role="alert">{{ message }}</div>
+<a href="{{ url_for('dashboard') if current_user else url_for('auth.login') }}" class="btn">
+    {{ "Back to Purchases" if current_user else "Back to Log In" }}
+</a>
 {% endblock %}

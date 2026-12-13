@@ -137,9 +137,12 @@ def test_entire_card_is_one_link_in_warranty_priority_order(client):
                 assert link.find(f".//*[@id='{ref}']") is not None
 
     text = " ".join("".join(cards[0].itertext()).split())
-    for value in (name, "Electronics", "Purchased 2025-12-15", "Expires 2026-12-15",
+    for value in (name, "Electronics", "Purchased 15 Dec 2025", "Expires 15 Dec 2026",
                   "Expiring Soon", "3 days remaining"):
         assert value in text
+    assert [t.get("datetime") for t in cards[0].findall(".//time")] == [
+        "2025-12-15", "2026-12-15"
+    ]
     assert "A" * 100 in "".join(cards[1].itertext())
     assert "Computer Components" in "".join(cards[1].itertext())
 

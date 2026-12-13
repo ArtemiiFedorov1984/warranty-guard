@@ -333,7 +333,7 @@ a:hover {
 .empty-state,
 .summary-card,
 .purchase-card,
-.purchase-form {
+.panel {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -631,27 +631,28 @@ a:hover {
     color: var(--muted-strong);
 }
 
-/* Purchase, authentication and upload forms */
-.purchase-form {
-    max-width: 720px;
-    margin-top: var(--space-5);
+/* Shared form fields and feedback */
+.field {
     display: flex;
     flex-direction: column;
+    min-width: 0;
     gap: var(--space-2);
 }
 
-.purchase-form label,
+.field label,
 .upload-form label {
     font-size: var(--text-sm);
     font-weight: 600;
-    color: var(--text);
 }
 
-.purchase-form label {
-    margin-top: var(--space-2);
+.field-help {
+    margin: 0;
+    color: var(--muted-strong);
+    font-size: var(--text-xs);
+    line-height: 1.45;
 }
 
-.purchase-form :is(input, select, textarea),
+.field :is(input, select),
 .upload-form input[type="file"] {
     width: 100%;
     min-width: 0;
@@ -664,18 +665,9 @@ a:hover {
     font: inherit;
 }
 
-.purchase-form :is(input, select, textarea):hover,
+.field :is(input, select):hover,
 .upload-form input[type="file"]:hover {
     border-color: var(--primary);
-}
-
-.form-actions {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-top: var(--space-5);
 }
 
 .form-error,
@@ -696,116 +688,121 @@ a:hover {
     color: var(--expired-text);
 }
 
-/* Item details */
-.purchase-card.item-details {
-    display: block;
-    margin: 0 0 var(--space-5);
+/* Add and edit purchase */
+.purchase-editor {
+    max-width: 50rem;
+    margin-inline: auto;
 }
 
-.item-details h2 {
-    margin: 0 0 var(--space-4);
+.purchase-editor h1 {
+    margin: 0 0 var(--space-1);
 }
 
-.details-list {
+.required-mark {
+    color: var(--expired-text);
+}
+
+.purchase-editor > .subtitle {
+    margin-bottom: var(--space-5);
+}
+
+.purchase-form fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.purchase-form legend {
+    width: 100%;
+    margin-bottom: var(--space-4);
+    padding: 0;
+    color: var(--navy);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.purchase-form fieldset + fieldset,
+.purchase-form .form-actions {
+    margin-top: var(--space-6);
+}
+
+.purchase-form fieldset + fieldset legend,
+.purchase-form .form-actions {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+}
+
+.field-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-    margin: 0;
+    gap: var(--space-4) var(--space-5);
 }
 
-.details-list > div {
-    min-width: 0;
-    padding: var(--space-4);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-}
-
-.details-list dt {
-    margin-bottom: var(--space-1);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--muted-strong);
-}
-
-.details-list dd {
-    margin: 0;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.details-list .status-note {
-    margin-top: var(--space-2);
-}
-
-.delete-summary {
-    list-style: none;
-}
-
-.item-details details[open] > summary {
-    margin-bottom: var(--space-4);
-}
-
-.delete-warning {
-    margin: 0 0 var(--space-3);
-    color: var(--muted-strong);
-    overflow-wrap: anywhere;
-}
-
-.delete-confirm-label {
+.form-actions {
     display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    margin-top: var(--space-3);
-    font-weight: 500;
-}
-
-.delete-confirm-label input[type="checkbox"] {
-    margin-top: var(--space-1);
-    flex: none;
-}
-
-/* Purchase documents */
-.document-list {
-    margin-bottom: var(--space-6);
-}
-
-.document-list h3,
-.document-upload h3 {
-    margin: 0 0 var(--space-3);
-}
-
-.documents-items {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-}
-
-.document-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3) var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-}
-
-.document-name {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.document-actions {
-    display: flex;
+    justify-content: flex-end;
     flex-wrap: wrap;
     gap: var(--space-3);
 }
 
+/* Account and feedback pages */
+.main-content:has(> .centered-panel) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.centered-panel {
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+    padding: var(--space-8);
+    text-align: center;
+}
+
+.centered-panel > img {
+    display: block;
+    margin-inline: auto;
+}
+
+.centered-panel h1 {
+    margin: var(--space-3) 0 var(--space-2);
+    font-size: 1.625rem;
+}
+
+.centered-panel .form-error {
+    margin: var(--space-4) 0 0;
+    text-align: left;
+}
+
+.auth-form,
+.centered-panel > .btn {
+    margin-top: var(--space-5);
+}
+
+.auth-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    text-align: left;
+}
+
+.auth-form .btn-primary {
+    flex: 1;
+}
+
+.auth-switch {
+    margin: var(--space-5) 0 0;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
+}
+
+.auth-switch a,
+.back-link,
 .document-actions a {
     display: inline-flex;
     align-items: center;
@@ -813,11 +810,210 @@ a:hover {
     font-weight: 600;
 }
 
-.upload-form .form-group {
-    display: flex;
-    flex-direction: column;
+/* Item details */
+.back-link {
     gap: var(--space-2);
-    margin-bottom: var(--space-4);
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    text-decoration: none;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}
+
+.item-heading {
+    padding-bottom: 0;
+    border: 0;
+}
+
+.item-heading > div {
+    flex: 1 1 15rem;
+}
+
+.item-section {
+    margin-bottom: var(--space-5);
+}
+
+.item-section h2 {
+    margin: 0;
+}
+
+.section-heading,
+.warranty-facts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+}
+
+.warranty-facts {
+    margin-block: var(--space-4);
+}
+
+.warranty-overview .status-note {
+    font-size: clamp(1.125rem, 1rem + 0.6vw, 1.5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.warranty-overview .status-note-active {
+    color: var(--navy);
+}
+
+.warranty-terms,
+.details-list {
+    display: grid;
+    gap: var(--space-4) var(--space-6);
+    margin: 0;
+}
+
+.warranty-terms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.details-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: var(--space-4);
+}
+
+.item-section dt {
+    margin-bottom: var(--space-1);
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
+}
+
+.item-section dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.delete-item {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+.delete-item summary {
+    list-style: none;
+}
+
+.delete-item form {
+    max-width: 42rem;
+    margin-top: var(--space-3);
+}
+
+.delete-item p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.delete-confirm-label {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.delete-confirm-label input {
+    flex: none;
+    width: var(--space-4);
+    height: var(--space-4);
+    margin: var(--space-1) 0 0;
+}
+
+/* Purchase documents */
+.documents-items {
+    list-style: none;
+    padding: 0;
+    margin: var(--space-2) 0 0;
+}
+
+.document-row,
+.document-info,
+.document-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.document-row {
+    justify-content: space-between;
+    padding-block: var(--space-3);
+}
+
+.document-row + .document-row {
+    border-top: 1px solid var(--border);
+}
+
+.document-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.document-info svg {
+    flex: none;
+    color: var(--primary);
+}
+
+.document-name {
+    font-weight: 600;
+}
+
+.document-actions {
+    flex: none;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    font-size: var(--text-sm);
+}
+
+.empty-documents {
+    margin-top: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+}
+
+.upload-form {
+    margin-top: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+.upload-form .field-help {
+    margin: var(--space-1) 0 var(--space-3);
+}
+
+.upload-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+}
+
+.upload-form input[type="file"] {
+    padding: var(--space-1);
+    font-size: var(--text-sm);
+}
+
+.upload-form input[aria-invalid="true"] {
+    border-color: var(--expired-text);
+}
+
+.upload-form input::file-selector-button {
+    margin-inline-end: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    min-height: var(--space-8);
+    border: 0;
+    border-radius: var(--space-1);
+    background: var(--primary-soft);
+    color: var(--primary-hover);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
 }
 
 /* Responsive layouts */
@@ -849,12 +1045,19 @@ a:hover {
 }
 
 @media (max-width: 640px) {
-    .details-list {
-        grid-template-columns: 1fr;
+    .field-grid,
+    .upload-controls {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    .purchase-card.item-details,
-    .purchase-form,
+    .details-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .panel {
+        padding: var(--space-4);
+    }
+
     .empty-state {
         padding-inline: var(--space-4);
     }
@@ -868,6 +1071,7 @@ a:hover {
     .document-row {
         flex-direction: column;
         align-items: flex-start;
+        gap: var(--space-1);
     }
 }
 
@@ -876,6 +1080,10 @@ a:hover {
     .form-actions {
         flex-direction: column;
         align-items: stretch;
+    }
+
+    .item-heading > div {
+        flex: auto;
     }
 
     .dashboard-heading {
@@ -950,5 +1158,13 @@ a:hover {
     .footer-inner {
         flex-direction: column;
         text-align: center;
+    }
+}
+
+@media (max-width: 24rem) {
+    .details-list,
+    .warranty-terms {
+        grid-template-columns: 1fr;
+        gap: var(--space-3);
     }
 }

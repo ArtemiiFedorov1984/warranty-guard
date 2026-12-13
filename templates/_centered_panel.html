@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}{{ self.heading() }} - Warranty Guard{% endblock %}
+
+{% block content %}
+<section class="panel centered-panel" aria-labelledby="panel-heading">
+    <img src="{{ url_for('static', filename='images/logo.svg') }}" width="48" height="48" alt="">
+    <h1 id="panel-heading">{% block heading %}{% endblock %}</h1>
+    {% block introduction %}{% endblock %}
+    {% if error %}
+    <div id="auth-error" class="form-error" role="alert">{{ error }}</div>
+    {% endif %}
+    {% block panel_content %}{% endblock %}
+</section>
+{% endblock %}

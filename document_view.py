@@ -6,6 +6,7 @@ without modifying shared files or duplicating routes owned by Developers 1-4.
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import Blueprint, current_app, jsonify, render_template, request, send_from_directory
@@ -15,6 +16,25 @@ import database
 ROOT = Path(__file__).resolve().parent
 
 document_view_bp = Blueprint("document_view", __name__, template_folder="templates")
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+# Register application-wide, including when this blueprint serves the HTML fragment alone.
+@document_view_bp.app_template_filter("display_date")
+def display_date(value: str | date | None, *, include_time: bool = False) -> str:
+    """Format an ISO date or SQLite timestamp without changing its calendar day."""
+    if isinstance(value, str):
+        try:
+            value = date.fromisoformat(value) if len(value) == 10 else datetime.fromisoformat(value)
+        except ValueError:
+            return "—"
+    if not isinstance(value, date):
+        return "—"
+    label = f"{value.day} {MONTHS[value.month - 1]} {value.year:04d}"
+    if include_time and isinstance(value, datetime):
+        return f"{label} at {value.time().isoformat(timespec='seconds')}"
+    return label
 
 
 class DocumentNotFoundError(LookupError):

@@ -3,147 +3,111 @@
 {% block title %}{{ item.name }} - Warranty Guard{% endblock %}
 
 {% block content %}
+<a class="back-link" href="{{ url_for('dashboard') }}">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path d="M17 10H3m6-6-6 6 6 6" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    Back to Purchases
+</a>
 
-<section class="page-header">
+<div class="page-header item-heading">
     <div>
         <h1>{{ item.name }}</h1>
-        <p class="subtitle">
-            Purchase Details - Item #{{ item.id }}
-        </p>
+        <p class="subtitle">{{ item.category }}</p>
     </div>
+    <a href="{{ url_for('edit_item', item_id=item.id) }}" class="btn btn-primary">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M12 5l3 3M3 17l4-1L17 6a2.12 2.12 0 0 0-3-3L4 13z"
+                  stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>
+        Edit Item
+    </a>
+</div>
+
+<section class="panel item-section warranty-overview" aria-labelledby="warranty-heading">
+    <div class="section-heading">
+        <h2 id="warranty-heading">Warranty Overview</h2>
+        {% include "_warranty_badge.html" %}
+    </div>
+    <div class="warranty-facts">
+        {% include "_remaining_days.html" %}
+        <dl class="warranty-terms">
+            <div>
+                <dt>Expiration Date</dt>
+                <dd><time datetime="{{ item.expiration_date }}">{{ item.expiration_date | display_date }}</time></dd>
+            </div>
+            <div>
+                <dt>Warranty Duration</dt>
+                <dd>{{ item.warranty_months }} {{ "month" if item.warranty_months == 1 else "months" }}</dd>
+            </div>
+        </dl>
+    </div>
+    {% include "_warranty_progress.html" %}
 </section>
 
-<section class="purchase-card item-details">
-    <h2>Purchase Information</h2>
-
+<section class="panel item-section" aria-labelledby="purchase-heading">
+    <h2 id="purchase-heading">Purchase Information</h2>
     <dl class="details-list">
         <div>
-            <dt>Product Name</dt>
-            <dd>{{ item.name }}</dd>
-        </div>
-
-        <div>
-            <dt>Category</dt>
-            <dd>{{ item.category }}</dd>
-        </div>
-
-        {% if item.brand %}
-        <div>
-            <dt>Brand</dt>
-            <dd>{{ item.brand }}</dd>
-        </div>
-        {% endif %}
-
-        {% if item.model %}
-        <div>
-            <dt>Model</dt>
-            <dd>{{ item.model }}</dd>
-        </div>
-        {% endif %}
-
-        <div>
             <dt>Purchase Date</dt>
-            <dd>{{ item.purchase_date }}</dd>
+            <dd><time datetime="{{ item.purchase_date }}">{{ item.purchase_date | display_date }}</time></dd>
         </div>
-
-        <div>
-            <dt>Warranty Duration</dt>
-            <dd>{{ item.warranty_months }} months</dd>
-        </div>
-
         {% if item.retailer %}
         <div>
             <dt>Retailer</dt>
             <dd>{{ item.retailer }}</dd>
         </div>
         {% endif %}
-
         {% if item.price is not none %}
         <div>
             <dt>Price</dt>
             <dd>{{ item.price }}</dd>
         </div>
         {% endif %}
-    </dl>
-</section>
-
-
-<section class="purchase-card item-details">
-    <h2>Warranty Information</h2>
-
-    <dl class="details-list">
+        {% if item.brand %}
         <div>
-            <dt>Expiration Date</dt>
-            <dd>{{ item.expiration_date }}</dd>
+            <dt>Brand</dt>
+            <dd>{{ item.brand }}</dd>
         </div>
-
+        {% endif %}
+        {% if item.model %}
         <div>
-            <dt>Warranty Status</dt>
-            <dd>
-                <span class="badge badge-{{ item.status | lower | replace(' ', '-') }}">{% if item.status == "Expiring Soon" %}&#9888; {% endif %}{{ item.status }}</span>
-
-                {% include "_remaining_days.html" %}
-            </dd>
+            <dt>Model</dt>
+            <dd>{{ item.model }}</dd>
+        </div>
+        {% endif %}
+        <div>
+            <dt>Item ID</dt>
+            <dd>#{{ item.id }}</dd>
         </div>
     </dl>
 </section>
 
-
-<section class="purchase-card item-details">
-    <h2>Purchase Documents</h2>
+<section class="panel item-section" aria-labelledby="documents-heading">
     {% include "_documents_list.html" %}
     {% include "_document_upload_form.html" %}
 </section>
 
-<div class="form-actions">
-    <a href="{{ url_for('dashboard') }}" class="btn">
-        &larr; Back to Purchases
-    </a>
-
-    <a href="{{ url_for('edit_item', item_id=item.id) }}"
-       class="btn btn-primary">
-        Edit Item
-    </a>
-</div>
-
-<section class="purchase-card item-details">
-    <details>
-        <summary class="btn btn-danger delete-summary">Delete Item</summary>
-
-        <h2>Delete Purchase</h2>
-
-        <p class="delete-warning">
-            Are you sure you want to delete
-            <strong>{{ item.name }}</strong>?
-        </p>
-
-        <p class="delete-warning">
-            This will permanently delete the purchase
-            and all associated documents.
+<details class="delete-item">
+    <summary class="btn btn-danger">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 5h14M7 5V2h6v3M5 5l1 13h8l1-13M8.5 8v7m3-7v7"
+                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Delete Item
+    </summary>
+    <form action="{{ url_for('delete_item', item_id=item.id) }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p id="delete-warning">
+            This will permanently delete <strong>{{ item.name }}</strong> and all associated documents.
             This action cannot be undone.
         </p>
-
-        <form action="{{ url_for('delete_item', item_id=item.id) }}"
-              method="POST">
-
-            <input type="hidden" name="csrf_token"
-                   value="{{ csrf_token() }}">
-
-            <label class="delete-confirm-label">
-                <input type="checkbox"
-                       name="confirm_delete"
-                       value="yes"
-                       required>
-                <span>I understand and confirm the permanent deletion.</span>
-            </label>
-
-            <div class="form-actions">
-                <button type="submit" class="btn btn-danger">
-                    Permanently Delete Item
-                </button>
-            </div>
-        </form>
-    </details>
-</section>
-
+        <label class="delete-confirm-label">
+            <input type="checkbox" name="confirm_delete" value="yes" required aria-describedby="delete-warning">
+            <span>I understand and confirm the permanent deletion.</span>
+        </label>
+        <button type="submit" class="btn btn-danger">Permanently Delete Item</button>
+    </form>
+</details>
 {% endblock %}
