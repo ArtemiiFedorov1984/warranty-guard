@@ -4,36 +4,62 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Warranty Guard{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <header class="site-header">
         <div class="container header-inner">
-            <a href="{{ url_for('dashboard') }}" class="brand">Warranty Guard</a>
+            <a href="{{ url_for('dashboard') }}" class="brand">
+                <img src="{{ url_for('static', filename='images/logo.svg') }}" width="40" height="40" alt="">
+                Warranty Guard
+            </a>
             <nav class="main-nav" aria-label="Primary navigation">
                 {% if current_user %}
-                <a href="{{ url_for('dashboard') }}">My Purchases</a>
-                <a href="/items/new" class="btn btn-primary">+ Add Item</a>
-                <span class="nav-user">{{ current_user.email }}</span>
+                <a href="{{ url_for('dashboard') }}" class="nav-link nav-purchases"
+                   {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>My Purchases</a>
+                <a href="{{ url_for('add_item') }}" class="btn btn-primary"
+                   {% if request.endpoint in ('add_item', 'save_item') %}aria-current="page"{% endif %}>
+                    <span class="nav-plus" aria-hidden="true">+</span> Add Item
+                </a>
+                {% else %}
+                <a href="{{ url_for('auth.login') }}" class="nav-link"
+                   {% if request.endpoint in ('auth.login', 'auth.login_submit') %}aria-current="page"{% endif %}>Log In</a>
+                <a href="{{ url_for('auth.register') }}" class="btn btn-primary"
+                   {% if request.endpoint in ('auth.register', 'auth.register_submit') %}aria-current="page"{% endif %}>Register</a>
+                {% endif %}
+            </nav>
+            {% if current_user %}
+            <div class="nav-account">
+                <span class="nav-user">
+                    <span class="nav-avatar" aria-hidden="true">{{ current_user.email[0] | upper }}</span>
+                    <bdi>{{ current_user.email }}</bdi>
+                </span>
                 <form action="{{ url_for('auth.logout') }}" method="POST" class="nav-logout">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn">Log Out</button>
                 </form>
-                {% else %}
-                <a href="{{ url_for('auth.login') }}">Log In</a>
-                <a href="{{ url_for('auth.register') }}">Register</a>
-                {% endif %}
-            </nav>
+            </div>
+            {% endif %}
         </div>
     </header>
 
-    <main class="container main-content">
+    <main id="main-content" class="container main-content" tabindex="-1">
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        {% if category in ('error', 'danger') %}
+        <div class="form-error" role="alert">{{ message }}</div>
+        {% else %}
+        <div class="flash" role="status">{{ message }}</div>
+        {% endif %}
+        {% endfor %}
         {% block content %}{% endblock %}
     </main>
 
     <footer class="site-footer">
-        <div class="container">
-            <p>Warranty Guard &mdash; Purchase &amp; Warranty Tracker</p>
+        <div class="container footer-inner">
+            <span class="footer-brand">Warranty Guard</span>
+            <span>Purchase &amp; Warranty Tracker</span>
         </div>
     </footer>
 
