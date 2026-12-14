@@ -83,6 +83,7 @@ PUBLIC_ENDPOINTS = frozenset({
 # New routes (e.g. SCRUM-17 edit/delete) must be added, otherwise they 404.
 ACCESS_POLICY: dict[str, tuple[tuple[str, str], ...]] = {
     "dashboard": (),
+    "purchase_suggestions": (),
     "add_item": (),
     "save_item": (),
     "receipt_ocr.scan_receipt": (),

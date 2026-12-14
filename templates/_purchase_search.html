@@ -1,0 +1,59 @@
+<form class="panel purchase-search" method="get" action="{{ url_for('dashboard') }}"
+      role="search" aria-label="Purchases" data-suggestions="{{ url_for('purchase_suggestions') }}">
+    <div class="search-row">
+        <div class="field search-field">
+            <label for="purchase-query">Search purchases</label>
+            <input type="search" id="purchase-query" name="q" value="{{ search.q }}"
+                   placeholder="Search products, brands, models, retailers..."
+                   maxlength="{{ max_query_length }}" autocomplete="off"
+                   aria-controls="purchase-suggestions" />
+            <span class="suggestion-status" role="status"></span>
+            <div id="purchase-suggestions" role="group" aria-label="Suggested purchases" hidden="hidden"></div>
+        </div>
+        <div class="search-actions">
+            <button type="submit" class="btn btn-primary">Search</button>
+            <button type="submit" class="btn" name="clear" value="1" formnovalidate="formnovalidate">Clear search</button>
+        </div>
+        <div class="field">
+            <label for="purchase-sort">Sort by</label>
+            <select id="purchase-sort" name="sort">
+                {% for value, label in sort_options.items() %}
+                <option value="{{ value }}"{% if search.sort == value %} selected="selected"{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="filter-row">
+        <div class="field">
+            <label for="purchase-category">Category</label>
+            <select id="purchase-category" name="category">
+                <option value="">All Categories</option>
+                {% for category in purchase_categories %}
+                <option value="{{ category }}"{% if search.category == category %} selected="selected"{% endif %}>{{ category }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="warranty-status">Warranty status</label>
+            <select id="warranty-status" name="status">
+                <option value="">All Statuses</option>
+                {% for status in warranty_statuses %}
+                <option value="{{ status }}"{% if search.status == status %} selected="selected"{% endif %}>{{ status }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="expires-from">Expiration from</label>
+            <input type="date" id="expires-from" name="expires_from" value="{{ search.expires_from or '' }}" />
+        </div>
+        <div class="field">
+            <label for="expires-to">Expiration to</label>
+            <input type="date" id="expires-to" name="expires_to" value="{{ search.expires_to or '' }}" />
+        </div>
+        <div class="search-actions">
+            <button type="submit" class="btn">Apply Filters</button>
+            <a class="btn" href="{{ url_for('dashboard') }}">Reset All</a>
+        </div>
+    </div>
+</form>
+<script src="{{ url_for('static', filename='js/purchase_search.js') }}" defer="defer"></script>
