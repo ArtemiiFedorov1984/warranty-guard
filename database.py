@@ -132,8 +132,10 @@ def _fetch_all(sql: str, params: tuple = ()) -> list[dict]:
 
 # --- Purchases -------------------------------------------------------------
 
-def create_purchase(data: dict, user_id: int | None = None) -> int:
-    """Insert a purchase and return its new id.
+def create_purchase(
+    data: dict, user_id: int | None = None, *, receipt: dict | None = None
+) -> int:
+    """Insert a purchase and optional receipt metadata in one transaction.
 
     The owner comes only from ``user_id`` (the signed-in user, SCRUM-14);
     any "user_id" key inside ``data`` is ignored, so form input can never
@@ -141,18 +143,21 @@ def create_purchase(data: dict, user_id: int | None = None) -> int:
     """
     values = {field: data.get(field) for field in PURCHASE_FIELDS}
     values["user_id"] = user_id
-    return _insert(
-        """
-        INSERT INTO purchases
-            (name, category, brand, model, purchase_date,
-             warranty_months, retailer, price, user_id)
-        VALUES
-            (:name, :category, :brand, :model, :purchase_date,
-             :warranty_months, :retailer, :price, :user_id)
-        """,
-        PURCHASE_FIELDS + ("user_id",),
-        values,
-    )
+    with closing(get_connection()) as connection, connection:
+        purchase_id = connection.execute(
+            """
+            INSERT INTO purchases
+                (name, category, brand, model, purchase_date,
+                 warranty_months, retailer, price, user_id)
+            VALUES
+                (:name, :category, :brand, :model, :purchase_date,
+                 :warranty_months, :retailer, :price, :user_id)
+            """,
+            values,
+        ).lastrowid
+        if receipt is not None:
+            connection.execute(INSERT_DOCUMENT, {**receipt, "purchase_id": purchase_id})
+    return purchase_id
 
 
 def list_purchases() -> list[dict]:
@@ -294,18 +299,17 @@ def get_document_for_user(doc_id: int, user_id: int) -> dict | None:
 
 # --- Documents (used by SCRUM-18/19) --------------------------------------
 
+INSERT_DOCUMENT = """
+    INSERT INTO documents
+        (purchase_id, original_filename, stored_filename, mime_type)
+    VALUES
+        (:purchase_id, :original_filename, :stored_filename, :mime_type)
+"""
+
+
 def create_document(data: dict) -> int:
     """Insert document metadata and return its new id."""
-    return _insert(
-        """
-        INSERT INTO documents
-            (purchase_id, original_filename, stored_filename, mime_type)
-        VALUES
-            (:purchase_id, :original_filename, :stored_filename, :mime_type)
-        """,
-        DOCUMENT_FIELDS,
-        data,
-    )
+    return _insert(INSERT_DOCUMENT, DOCUMENT_FIELDS, data)
 
 
 def list_documents(purchase_id: int) -> list[dict]:

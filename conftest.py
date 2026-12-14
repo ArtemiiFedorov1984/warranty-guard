@@ -17,9 +17,12 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 import database
+import document_upload
 
 _TEST_ROOT = Path(tempfile.mkdtemp(prefix="warranty-guard-tests-"))
 database.DATABASE_PATH = _TEST_ROOT / "instance" / "warranty_guard.sqlite3"
+# app.py also creates its upload directory during collection.
+document_upload.DEFAULT_UPLOAD_FOLDER = _TEST_ROOT / "uploads"
 
 # Known CSRF token placed in logged-in test sessions (SCRUM-14). Route tests
 # include it in POST data; CSRF itself is tested in test_access_control.py.

@@ -1,18 +1,58 @@
 :root {
-    --bg: #f4f7fb;
-    --surface: #ffffff;
-    --text: #0f172a;
-    --muted: #475569;
-    --border: #dbe3ee;
-    --primary: #1d4ed8;
-    --primary-hover: #1e40af;
-    --focus-ring: #2563eb;
-    --active-bg: #dcfce7;
-    --active-text: #166534;
-    --expired-bg: #fee2e2;
-    --expired-text: #991b1b;
-    --soon-bg: #fef3c7;
-    --soon-text: #92400e;
+    /* Brand and surfaces */
+    --navy: #142C3B;
+    --primary: #0F766E;
+    --accent: #0D9488;
+    --primary-hover: #0B605A;
+    --primary-soft: #ECF7F5;
+    --primary-border: #B4DDD7;
+    --bg: #F5F7F5;
+    --surface: #FFFFFF;
+    --text: #172B33;
+    --muted: #64748B;
+    /* Secondary text needs a darker shade on tinted backgrounds. */
+    --muted-strong: #546678;
+    --border: #DCE5E5;
+    --field-border: #7C9195;
+    --focus-ring: var(--primary);
+
+    /* Warranty states and alerts */
+    --active-text: #15803D;
+    --active-bg: #EDF9F1;
+    --soon-text: #B45309;
+    --soon-bg: #FFF7E7;
+    --soon-surface: #FFF9F1;
+    --expired-text: #B91C1C;
+    --expired-bg: #FEF2F2;
+    --expired-border: #F2BDBD;
+    --danger-hover: #FCE4E4;
+
+    /* Type, spacing and shape */
+    --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --text-xs: 0.8125rem;
+    --text-sm: 0.875rem;
+    --text-md: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-title: clamp(1.625rem, 1.35rem + 1vw, 2rem);
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --radius-sm: 0.5rem;
+    --radius-md: 0.875rem;
+    --radius-round: 999px;
+    --shadow: 0 2px 5px rgb(20 44 59 / 4%);
+    --content-width: 1120px;
+    --gutter: clamp(1rem, 4vw, 2rem);
+    --control-height: 2.625rem;
+    --top-button-right: max(var(--space-4), env(safe-area-inset-right));
+    --top-button-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+    /* Keep focused controls above the floating button during keyboard navigation. */
+    scroll-padding-bottom: calc(var(--top-button-bottom) + var(--control-height) + var(--space-2));
 }
 
 *,
@@ -22,239 +62,570 @@
 }
 
 body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 1rem;
-    background-color: var(--bg);
-    color: var(--text);
-    line-height: 1.55;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: var(--text-md) / 1.55 var(--font);
+    accent-color: var(--primary);
 }
 
-:is(a, button, input, select, textarea, summary):focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
+h1,
+h2,
+h3 {
+    color: var(--navy);
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
 }
 
+h1 {
+    font-size: var(--text-title);
+    letter-spacing: -0.035em;
+}
+
+h2 {
+    font-size: var(--text-xl);
+}
+
+h3 {
+    font-size: var(--text-md);
+    letter-spacing: -0.01em;
+}
+
+a {
+    color: var(--primary);
+    text-underline-offset: 0.2em;
+}
+
+a:hover {
+    color: var(--primary-hover);
+}
+
+.auth-switch a:active,
+.document-actions a:active,
+.back-link:active {
+    color: var(--navy);
+}
+
+:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
+}
+
+.skip-link {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--gutter);
+    z-index: 1;
+    transform: translateY(-150%);
+    background: var(--surface);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+/* Shared layout */
 .container {
-    width: 100%;
-    max-width: 920px;
-    margin: 0 auto;
-    padding: 0 1.25rem;
+    width: calc(100% - 2 * var(--gutter));
+    max-width: var(--content-width);
+    margin-inline: auto;
+}
+
+.site-header,
+.site-footer {
+    background: var(--surface);
 }
 
 .site-header {
-    background: var(--surface);
     border-bottom: 1px solid var(--border);
-    padding: 0.9rem 0;
+}
+
+.header-inner,
+.main-nav,
+.nav-account,
+.footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
 }
 
 .header-inner {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 1rem;
+    padding-block: var(--space-4);
 }
 
 .brand {
-    font-size: 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--navy);
+    font-size: var(--text-xl);
     font-weight: 700;
-    letter-spacing: -0.015em;
-    color: var(--text);
+    letter-spacing: -0.035em;
+    line-height: 1.2;
     text-decoration: none;
-}
-
-.brand:hover {
-    color: var(--primary);
 }
 
 .main-nav {
-    display: flex;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+}
+
+.nav-link {
+    display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 0.85rem 1.1rem;
-}
-
-.main-nav a:not(.btn) {
-    color: var(--muted);
-    text-decoration: none;
+    min-height: var(--control-height);
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
     font-weight: 600;
-    padding: 0.25rem 0.1rem;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
 }
 
-.main-nav a:not(.btn):hover {
-    color: var(--text);
+.nav-purchases {
+    margin-inline-end: auto;
+}
+
+.nav-link:hover,
+.nav-link[aria-current="page"] {
+    color: var(--primary);
+    border-bottom-color: var(--accent);
+}
+
+.nav-link:active {
+    color: var(--primary-hover);
+    border-bottom-color: currentColor;
+}
+
+.nav-account {
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: var(--space-4);
+    padding-inline-start: var(--space-6);
+    border-inline-start: 1px solid var(--border);
 }
 
 .nav-user {
-    font-size: 0.9rem;
-    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    max-width: 16rem;
+    font-size: var(--text-sm);
     font-weight: 500;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.nav-avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--space-8);
+    height: var(--space-8);
+    border-radius: 50%;
+    color: var(--primary);
+    background: var(--primary-soft);
+    font-weight: 700;
 }
 
 .nav-logout {
     margin: 0;
-    display: inline-flex;
-    align-items: center;
+    flex: none;
 }
 
 .main-content {
     flex: 1;
-    padding-top: 2rem;
-    padding-bottom: 2.75rem;
+    padding-block: clamp(1.5rem, 4vw, 2.5rem) 3rem;
 }
 
 .page-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 1rem 1.5rem;
-    margin-bottom: 1.75rem;
-    padding-bottom: 1rem;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-6);
+    margin-bottom: var(--space-6);
+    padding-bottom: var(--space-5);
     border-bottom: 1px solid var(--border);
 }
 
 .page-header h1 {
-    margin: 0 0 0.3rem;
-    font-size: 1.7rem;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
+    margin: 0 0 var(--space-1);
 }
 
 .subtitle {
     margin: 0;
-    color: var(--muted);
-    font-size: 0.95rem;
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
 }
 
+.site-footer {
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: var(--text-sm);
+}
+
+.footer-inner {
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-5);
+}
+
+.footer-brand {
+    color: var(--navy);
+    font-weight: 600;
+}
+
+/* Buttons and links */
 .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.4rem;
-    padding: 0.55rem 1rem;
-    border-radius: 0.5rem;
-    font: inherit;
-    font-size: 0.925rem;
-    font-weight: 600;
-    line-height: 1.25;
-    text-decoration: none;
-    background: var(--surface);
-    color: var(--text);
+    gap: var(--space-2);
+    min-height: var(--control-height);
+    max-width: 100%;
+    padding: var(--space-2) var(--space-4);
     border: 1px solid var(--border);
-    cursor: pointer;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--navy);
+    font: 600 var(--text-sm) / 1.4 var(--font);
     text-align: center;
+    text-decoration: none;
+    cursor: pointer;
 }
 
-.btn:hover {
+.btn:is(:hover, :active) {
     background: var(--bg);
-    border-color: #cbd5e1;
+    border-color: var(--field-border);
+    color: var(--navy);
 }
 
 .btn-primary {
     background: var(--primary);
-    color: #ffffff;
+    color: var(--surface);
     border-color: var(--primary);
 }
 
-.btn-primary:hover {
+.btn-primary:is(:hover, :active) {
     background: var(--primary-hover);
     border-color: var(--primary-hover);
-    color: #ffffff;
+    color: var(--surface);
 }
 
+.btn-danger {
+    background: var(--expired-bg);
+    color: var(--expired-text);
+    border-color: var(--expired-border);
+}
+
+.btn-danger:is(:hover, :active) {
+    background: var(--danger-hover);
+    border-color: var(--expired-text);
+    color: var(--expired-text);
+}
+
+.btn:active,
+.upload-form input::file-selector-button:active {
+    box-shadow: inset 0 2px 4px rgb(20 44 59 / 18%);
+}
+
+.back-to-top {
+    position: fixed;
+    right: var(--top-button-right);
+    bottom: var(--top-button-bottom);
+    width: var(--control-height);
+    padding: 0;
+    border-radius: var(--radius-round);
+    box-shadow: var(--shadow);
+}
+
+/* The shared button's display rule would otherwise override native hiding. */
+.back-to-top[hidden] {
+    display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    a,
+    .btn,
+    .purchase-link h2,
+    .field :is(input, select),
+    .upload-form input[type="file"],
+    .upload-form input::file-selector-button {
+        transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .purchase-link {
+        transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+}
+
+/* Shared surfaces */
 .empty-state,
-.purchase-card {
+.summary-card,
+.purchase-card,
+.panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    padding: 1.35rem 1.5rem;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow);
+    padding: var(--space-6);
 }
 
 .empty-state {
     text-align: center;
-    padding: 2.75rem 1.5rem;
+    padding-block: 2.75rem;
 }
 
-.empty-state h1,
 .empty-state h2 {
-    margin-top: 0;
-    margin-bottom: 0.5rem;
+    margin: 0 0 var(--space-2);
 }
 
 .empty-state p {
-    margin: 0 auto 1.25rem;
+    margin: 0 auto var(--space-5);
     max-width: 44ch;
     color: var(--muted);
 }
 
-.purchase-list {
+/* Dashboard overview */
+.dashboard-heading {
+    align-items: center;
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.dashboard-heading h1 {
+    margin: 0;
+}
+
+.dashboard-empty p {
+    margin-bottom: 0;
+}
+
+.dashboard-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-6);
+}
+
+.summary-card {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
-}
-
-.purchase-card {
-    display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 1rem 1.5rem;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    padding-inline-end: 4.5rem;
+    color: var(--tone);
+    overflow-wrap: anywhere;
 }
 
-/* SCRUM-22: highlight purchases whose warranty is about to expire. The badge
-   text and warning icon carry the meaning, so colour is not the only cue. */
-.purchase-card.status-expiring-soon {
-    border-left: 5px solid var(--soon-text);
-    background: var(--soon-bg);
+.summary-card dt {
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    font-weight: 600;
+}
+
+.summary-card dd {
+    margin: 0;
+    font-size: var(--text-title);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+
+.summary-card svg {
+    position: absolute;
+    inset-inline-end: var(--space-5);
+    top: 50%;
+    transform: translateY(-50%);
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--tone);
+    background: var(--tint);
+}
+
+.summary-total {
+    --tone: var(--primary);
+    --tint: var(--primary-soft);
+    color: var(--navy);
+}
+
+.summary-active {
+    --tone: var(--active-text);
+    --tint: var(--active-bg);
+}
+
+.summary-soon {
+    --tone: var(--soon-text);
+    --tint: var(--soon-bg);
+}
+
+.summary-expired {
+    --tone: var(--expired-text);
+    --tint: var(--expired-bg);
+}
+
+/* Only Dashboard links receive interactive card styles. */
+.purchase-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+}
+
+.purchase-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36% 9rem 1.25rem;
+    grid-template-areas: "info coverage badge arrow";
+    align-items: center;
+    gap: var(--space-4) var(--space-6);
+    --card-inset: var(--space-6);
+    padding: var(--space-5) var(--card-inset);
+    color: var(--text);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.purchase-link.status-expiring-soon {
+    border-inline-start: 4px solid var(--soon-text);
+    padding-inline-start: calc(var(--card-inset) - 3px);
+    background: var(--soon-surface);
+}
+
+.purchase-link:hover,
+.purchase-link:focus-visible {
+    border-color: var(--primary);
+    color: var(--primary);
+    box-shadow: 0 3px 10px rgb(20 44 59 / 8%);
+}
+
+.purchase-link:active {
+    box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.purchase-info,
+.purchase-coverage,
+.page-header > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.purchase-info {
+    grid-area: info;
 }
 
 .purchase-info h2 {
-    margin: 0 0 0.3rem;
-    font-size: 1.125rem;
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-lg);
     line-height: 1.35;
 }
 
-.purchase-info a {
-    color: var(--text);
-    text-decoration: none;
-}
-
-.purchase-info a:hover {
+.purchase-link:hover h2,
+.purchase-link:focus-visible h2 {
     color: var(--primary);
-    text-decoration: underline;
 }
 
 .meta {
-    margin: 0;
-    font-size: 0.9rem;
-    color: var(--muted);
-}
-
-.purchase-status {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.4rem;
-    text-align: right;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
 }
 
-.expiry-date {
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--muted);
+.meta,
+.expiry-date,
+.document-meta,
+.empty-documents {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--muted-strong);
+}
+
+.purchase-coverage {
+    grid-area: coverage;
+}
+
+.coverage-dates {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    margin-bottom: var(--space-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.purchase-link .badge {
+    grid-area: badge;
+    justify-self: end;
+}
+
+.purchase-chevron {
+    grid-area: arrow;
+    color: var(--muted-strong);
+}
+
+/* Native progress retains its value and label without custom styling. */
+.warranty-progress {
+    display: block;
+    width: 100%;
+    height: 0.5rem;
+    color: var(--active-text);
+    accent-color: currentColor;
+}
+
+.progress-expiring-soon {
+    color: var(--soon-text);
+}
+
+.progress-expired {
+    color: var(--expired-text);
+    --track: var(--expired-border);
+}
+
+@media (forced-colors: none) {
+    .warranty-progress {
+        appearance: none;
+        border: 0;
+        border-radius: var(--radius-round);
+        background: var(--track, var(--border));
+        overflow: hidden;
+    }
+
+    .warranty-progress::-webkit-progress-bar {
+        background: transparent;
+    }
+
+    .warranty-progress::-webkit-progress-value {
+        background: currentColor;
+        border-radius: var(--radius-round);
+    }
+
+    .warranty-progress::-moz-progress-bar {
+        background: currentColor;
+        border-radius: var(--radius-round);
+    }
 }
 
 .badge {
     display: inline-block;
-    padding: 0.24rem 0.65rem;
-    border-radius: 999px;
-    font-size: 0.75rem;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-round);
+    font-size: var(--text-xs);
+    line-height: 1.4;
     font-weight: 700;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
 }
 
 .badge-active {
@@ -262,457 +633,645 @@ body {
     color: var(--active-text);
 }
 
-.badge-expired {
-    background: var(--expired-bg);
-    color: var(--expired-text);
-}
-
 .badge-expiring-soon {
     background: var(--soon-bg);
     color: var(--soon-text);
 }
 
-.site-footer {
-    border-top: 1px solid var(--border);
-    padding: 1.1rem 0;
-    font-size: 0.875rem;
-    color: var(--muted);
-    background: var(--surface);
-}
-
-.site-footer p {
-    margin: 0;
-}
-
-@media (max-width: 600px) {
-    .page-header,
-    .purchase-card {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .purchase-status {
-        align-items: flex-start;
-        text-align: left;
-    }
-
-    .main-nav .btn {
-        width: 100%;
-    }
-}
-
-/* Add / Edit Purchased Item & Auth Forms */
-
-.purchase-form {
-    max-width: 720px;
-    margin-top: 1.25rem;
-    padding: 1.75rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-}
-
-.purchase-form label {
-    font-weight: 600;
-    color: var(--text);
-    margin-top: 0.45rem;
-}
-
-.purchase-form input,
-.purchase-form select,
-.purchase-form textarea {
-    width: 100%;
-    padding: 0.7rem 0.8rem;
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid #cbd5e1;
-    border-radius: 0.5rem;
-    font: inherit;
-}
-
-.purchase-form .form-actions,
-.form-actions {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 1.25rem;
-}
-
-/* Item Details Page */
-
-.purchase-card.item-details {
-    display: block;
-    padding: 1.65rem;
-    margin: 0 0 1.25rem;
-}
-
-.purchase-card.item-details h2 {
-    margin: 0 0 1.1rem;
-    font-size: 1.2rem;
-}
-
-.details-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    margin: 0;
-}
-
-.details-list > div {
-    display: block;
-    min-width: 0;
-    padding: 0.95rem 1.05rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-}
-
-.details-list dt {
-    margin-bottom: 0.35rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--muted);
-}
-
-.details-list dd {
-    margin: 0;
-    font-size: 0.975rem;
-    font-weight: 600;
-    color: var(--text);
-    overflow-wrap: anywhere;
-}
-
-.purchase-card.item-details details > summary {
-    list-style: none;
-}
-
-.purchase-card.item-details details[open] > summary {
-    margin-bottom: 1rem;
-}
-
-@media (max-width: 640px) {
-    .details-list {
-        grid-template-columns: 1fr;
-    }
-
-    .purchase-form {
-        padding: 1.25rem;
-    }
-}
-
-/* Purchase Documents */
-
-.document-list {
-    margin-bottom: 1.5rem;
-}
-
-.document-list h3,
-.document-upload h3 {
-    margin: 0 0 0.75rem;
-    font-size: 1rem;
-    color: var(--text);
-}
-
-.documents-items {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-}
-
-.document-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1rem;
-    padding: 0.8rem 0.95rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-}
-
-.document-name {
-    font-weight: 600;
-    color: var(--text);
-    overflow-wrap: anywhere;
-}
-
-.document-meta {
-    font-size: 0.875rem;
-    color: var(--muted);
-}
-
-.document-actions {
-    display: flex;
-    gap: 0.85rem;
-    white-space: nowrap;
-}
-
-.document-actions a {
-    color: var(--primary);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.document-actions a:hover {
-    text-decoration: underline;
-}
-
-.empty-documents {
-    margin: 0;
-    color: var(--muted);
-}
-
-.upload-form .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    margin-bottom: 0.9rem;
-}
-
-.upload-form label {
-    font-weight: 600;
-    color: var(--text);
-}
-
-.upload-form input[type="file"] {
-    padding: 0.55rem 0.65rem;
-    background: var(--bg);
-    border: 1px solid #cbd5e1;
-    border-radius: 0.5rem;
-    font: inherit;
-}
-
-@media (max-width: 640px) {
-    .document-row {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-}
-
-/* Status Notes, Alerts & Danger Zone */
-
-.form-error {
+.badge-expired {
     background: var(--expired-bg);
     color: var(--expired-text);
-    padding: 0.85rem 1rem;
-    border-radius: 0.5rem;
-    border: 1px solid #fecaca;
-    margin-bottom: 1rem;
-    font-weight: 500;
 }
 
 .status-note {
     display: block;
-    margin-top: 0.35rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: 700;
     color: var(--soon-text);
 }
 
-/* Active items show remaining days too, without the warning colour. */
 .status-note-active {
-    color: var(--muted);
+    color: var(--navy);
 }
 
-.delete-summary {
-    cursor: pointer;
+/* Shared form fields and feedback */
+.field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--space-2);
 }
 
-.delete-warning {
-    margin: 0 0 0.65rem;
-    color: var(--muted);
+.field label,
+.upload-form label {
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.field-help {
+    margin: 0;
+    color: var(--muted-strong);
+    font-size: var(--text-xs);
+    line-height: 1.45;
+}
+
+.field :is(input, select),
+.upload-form input[type="file"] {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-height);
+    padding: 0.625rem var(--space-3);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--field-border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+}
+
+.field :is(input, select):is(:hover, :focus),
+.upload-form input[type="file"]:is(:hover, :focus) {
+    border-color: var(--primary);
+}
+
+.form-error,
+.flash {
+    margin-bottom: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--primary-border);
+    border-radius: var(--radius-sm);
+    background: var(--primary-soft);
+    color: var(--primary-hover);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.form-error {
+    border-color: var(--expired-border);
+    background: var(--expired-bg);
+    color: var(--expired-text);
+}
+
+/* Add and edit purchase */
+.purchase-editor {
+    max-width: 50rem;
+    margin-inline: auto;
+}
+
+.purchase-editor h1 {
+    margin: 0 0 var(--space-1);
+}
+
+.required-mark {
+    color: var(--expired-text);
+}
+
+.purchase-editor > .subtitle {
+    margin-bottom: var(--space-5);
+}
+
+.purchase-form fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.purchase-form legend {
+    width: 100%;
+    margin-bottom: var(--space-4);
+    padding: 0;
+    color: var(--navy);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.purchase-form fieldset + fieldset,
+.purchase-form .form-actions {
+    margin-top: var(--space-6);
+}
+
+.purchase-form fieldset + fieldset legend,
+.purchase-form .form-actions {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+}
+
+.field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-5);
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+/* Account and feedback pages */
+.main-content:has(> .centered-panel) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.centered-panel {
+    width: 100%;
+    max-width: 28rem;
+    margin-inline: auto;
+    padding: var(--space-8);
+    text-align: center;
+}
+
+.centered-panel > img {
+    display: block;
+    margin-inline: auto;
+}
+
+.centered-panel h1 {
+    margin: var(--space-3) 0 var(--space-2);
+    font-size: 1.625rem;
+}
+
+.centered-panel .form-error {
+    margin: var(--space-4) 0 0;
+    text-align: left;
+}
+
+.auth-form,
+.centered-panel > .btn {
+    margin-top: var(--space-5);
+}
+
+.auth-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    text-align: left;
+}
+
+.auth-form .btn-primary {
+    flex: 1;
+}
+
+.auth-switch {
+    margin: var(--space-5) 0 0;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
+}
+
+.auth-switch a,
+.back-link,
+.document-actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-height);
+    font-weight: 600;
+}
+
+/* Item details */
+.back-link {
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    text-decoration: none;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}
+
+.item-heading {
+    padding-bottom: 0;
+    border: 0;
+}
+
+.item-heading > div {
+    flex: 1 1 15rem;
+}
+
+.item-section {
+    margin-bottom: var(--space-5);
+}
+
+.item-section h2 {
+    margin: 0;
+}
+
+.section-heading,
+.warranty-facts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+}
+
+.warranty-facts {
+    margin-block: var(--space-4);
+}
+
+.warranty-overview .status-note {
+    font-size: clamp(1.125rem, 1rem + 0.6vw, 1.5rem);
+    letter-spacing: -0.02em;
+}
+
+.warranty-terms,
+.details-list {
+    display: grid;
+    gap: var(--space-4) var(--space-6);
+    margin: 0;
+}
+
+.warranty-terms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.details-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: var(--space-4);
+}
+
+.item-section dt {
+    margin-bottom: var(--space-1);
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
+}
+
+.item-section dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.delete-item {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+.delete-item summary {
+    list-style: none;
+}
+
+.delete-item form {
+    max-width: 42rem;
+    margin-top: var(--space-3);
+}
+
+.delete-item p {
+    margin: 0;
+    overflow-wrap: anywhere;
 }
 
 .delete-confirm-label {
     display: flex;
     align-items: flex-start;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
+    gap: var(--space-2);
+    padding-block: var(--space-3);
     font-weight: 500;
-    color: var(--text);
+    cursor: pointer;
 }
 
-.delete-confirm-label input[type="checkbox"] {
-    width: auto;
-    margin-top: 0.2rem;
-    flex: 0 0 auto;
+.delete-confirm-label input {
+    flex: none;
+    width: var(--space-4);
+    height: var(--space-4);
+    margin: var(--space-1) 0 0;
 }
 
-.btn-danger {
-    background: var(--expired-bg);
-    color: var(--expired-text);
-    border-color: #fca5a5;
+/* Purchase documents */
+.documents-items {
+    list-style: none;
+    padding: 0;
+    margin: var(--space-2) 0 0;
 }
 
-.btn-danger:hover {
-    background: #fecaca;
-    border-color: #f87171;
-    color: var(--expired-text);
+.document-row,
+.document-info,
+.document-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
 }
 
-/* SCRUM-36 Responsive and Accessibility Refinements */
-.header-inner > *,
-.main-nav > *,
-.page-header > *,
-.purchase-info,
-.purchase-status,
-.nav-user {
+.document-row {
+    justify-content: space-between;
+    padding-block: var(--space-3);
+}
+
+.document-row + .document-row {
+    border-top: 1px solid var(--border);
+}
+
+.document-info {
     min-width: 0;
-}
-
-.nav-user {
     max-width: 100%;
     overflow-wrap: anywhere;
 }
 
-.purchase-info h2,
-.purchase-info a,
-.page-header h1 {
-    overflow-wrap: anywhere;
-    word-break: break-word;
+.document-info svg {
+    flex: none;
+    color: var(--primary);
 }
 
-.page-header {
+.document-name {
+    font-weight: 600;
+}
+
+.document-actions {
+    flex: none;
+    max-width: 100%;
     flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    font-size: var(--text-sm);
 }
 
-.main-nav a:not(.btn),
-.document-actions a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
+.empty-documents {
+    margin-top: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+}
+
+.upload-form {
+    margin-top: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+.upload-form .field-help {
+    margin: var(--space-1) 0 var(--space-3);
+}
+
+.upload-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
 }
 
 .upload-form input[type="file"] {
-    width: 100%;
-    max-width: 100%;
+    padding: var(--space-1);
+    font-size: var(--text-sm);
 }
 
-.delete-summary {
-    display: inline-flex;
-    align-items: center;
-    min-height: 40px;
+.upload-form input[type="file"][aria-invalid="true"] {
+    border-color: var(--expired-text);
+}
+
+.upload-form input::file-selector-button {
+    margin-inline-end: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    min-height: var(--space-8);
+    border: 0;
+    border-radius: var(--space-1);
+    background: var(--primary-soft);
+    color: var(--primary-hover);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.upload-form input::file-selector-button:hover {
+    background: var(--primary-border);
+}
+
+/* Responsive layouts */
+/* Below 1120px plus two 64px margins, reserve space within the content edge.
+   Keep the space constant as the button appears and disappears. */
+@media (max-width: 78rem) {
+    :root {
+        --top-button-right: max(var(--space-2), env(safe-area-inset-right));
+        --top-clearance: calc(var(--top-button-right) + var(--control-height) + var(--space-2) - var(--gutter));
+    }
+
+    .footer-inner,
+    .delete-item {
+        padding-inline-end: var(--top-clearance);
+    }
+}
+
+@media (max-width: 60rem) {
+    .nav-account {
+        flex-basis: 100%;
+        justify-content: space-between;
+        border-inline-start: 0;
+        border-top: 1px solid var(--border);
+        padding: var(--space-3) 0 0;
+    }
+
+    .nav-user {
+        max-width: none;
+    }
+}
+
+@media (max-width: 56rem) {
+    .dashboard-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .purchase-link {
+        grid-template-columns: minmax(0, 1fr) auto 1.25rem;
+        grid-template-areas:
+            "info badge arrow"
+            "coverage coverage coverage";
+    }
+}
+
+@media (max-width: 640px) {
+    .field-grid,
+    .upload-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .details-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .panel {
+        padding: var(--space-4);
+    }
+
+    .purchase-form .form-actions,
+    .upload-controls {
+        padding-inline: calc(var(--top-clearance) - var(--space-4));
+    }
+
+    .empty-state {
+        padding-inline: var(--space-4);
+    }
+
+    .purchase-link {
+        --card-inset: var(--space-4);
+        padding-block: var(--space-4);
+        gap: var(--space-3);
+    }
+
+    .document-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-1);
+    }
 }
 
 @media (max-width: 600px) {
-    .container {
-        padding: 0 0.9rem;
-    }
-
-    .main-nav {
-        width: 100%;
+    .page-header,
+    .form-actions {
         flex-direction: column;
         align-items: stretch;
-        gap: 0.55rem;
     }
 
-    .main-nav a:not(.btn) {
-        justify-content: flex-start;
-        padding: 0.45rem 0.25rem;
+    .item-heading > div {
+        flex: auto;
     }
 
-    .form-actions {
-        flex-direction: column-reverse;
-        align-items: stretch;
+    .dashboard-heading {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--space-2);
+        margin-bottom: var(--space-4);
+    }
+
+    .dashboard-heading .btn {
+        padding-inline: var(--space-3);
+    }
+
+    .dashboard-summary {
+        gap: var(--space-3);
+        margin-bottom: var(--space-4);
+    }
+
+    .summary-card {
+        padding: var(--space-3);
+    }
+
+    .summary-card dd {
+        padding-inline-end: 2.25rem;
+    }
+
+    .summary-card svg {
+        inset: auto var(--space-3) var(--space-3) auto;
+        transform: none;
+        width: var(--space-8);
+        height: var(--space-8);
+        padding: 0.375rem;
+    }
+
+    .purchase-link {
+        grid-template-columns: minmax(0, 1fr) 1.25rem;
+        grid-template-areas:
+            "info arrow"
+            "badge badge"
+            "coverage coverage";
+    }
+
+    .purchase-link .badge {
+        justify-self: start;
     }
 
     .form-actions .btn {
         width: 100%;
     }
 }
-/* SCRUM-37 Receipt Scanner & Auto-Fill */
+
+@media (max-width: 34rem) {
+    .header-inner {
+        justify-content: center;
+        padding-block: var(--space-3);
+    }
+
+    .main-nav {
+        flex-basis: 100%;
+        justify-content: space-between;
+        gap: var(--space-2);
+    }
+
+    .main-nav:has(.nav-purchases) {
+        flex-basis: auto;
+    }
+
+    .nav-purchases {
+        margin-inline: auto;
+    }
+
+    .footer-inner {
+        flex-direction: column;
+        padding-inline-start: var(--top-clearance);
+        text-align: center;
+    }
+}
+
+@media (max-width: 24rem) {
+    .details-list,
+    .warranty-terms {
+        grid-template-columns: 1fr;
+        gap: var(--space-3);
+    }
+}
+
+/* Add Item receipt scanner */
 .receipt-scanner {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    padding: 1.1rem 1.25rem;
-    margin-bottom: 1.35rem;
+    margin-bottom: var(--space-6);
+    padding: var(--space-4);
+    border: 1px solid var(--primary-border);
+    border-radius: var(--radius-md);
+    background: var(--primary-soft);
 }
 
-.receipt-scanner-header h2 {
-    margin: 0 0 0.25rem;
-    font-size: 1.05rem;
+.receipt-scanner h2 {
+    margin: 0;
+    font-size: var(--text-lg);
 }
 
-.scan-controls {
+.receipt-scanner .upload-controls {
+    margin-top: var(--space-2);
+    padding: 0;
+}
+
+.receipt-scanner .receipt-actions,
+.receipt-scanner .receipt-actions label {
     display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.receipt-scanner .receipt-actions {
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 0.85rem;
+    margin-top: var(--space-3);
 }
 
-.scan-controls input[type="file"] {
-    flex: 1 1 220px;
-    width: auto;
-    margin: 0;
-    background: var(--surface);
-    padding: 0.45rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-}
-
-.attach-receipt-label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--text);
-}
-
-.attach-receipt-label input[type="checkbox"] {
-    width: auto;
+.receipt-scanner input[type="checkbox"] {
+    flex: none;
+    width: var(--space-4);
+    height: var(--space-4);
     margin: 0;
 }
 
-.scan-status {
-    margin-top: 0.85rem;
-    padding: 0.7rem 0.9rem;
-    border-radius: 0.5rem;
-    font-size: 0.9rem;
-    font-weight: 500;
+.receipt-scanner [hidden] {
+    display: none;
 }
 
-.scan-status-info {
-    background: #eff6ff;
-    color: #1e40af;
-    border: 1px solid #bfdbfe;
+.receipt-scanner .btn:disabled {
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--muted-strong);
+    cursor: default;
 }
 
-.scan-status-success {
-    background: var(--active-bg);
-    color: var(--active-text);
-    border: 1px solid #bbf7d0;
+.receipt-scanner [role="status"]:not(:empty),
+.receipt-scanner img {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-sm);
 }
 
-.scan-status-error {
-    background: var(--expired-bg);
-    color: var(--expired-text);
-    border: 1px solid #fecaca;
-}
-
-.receipt-preview {
+.receipt-scanner img {
     display: block;
-    margin-top: 0.85rem;
     max-width: 100%;
-    max-height: 220px;
-    border-radius: 0.5rem;
+    max-height: 14rem;
     border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
     object-fit: contain;
-    background: var(--surface);
-}
-
-.field-autofilled {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14);
 }

@@ -11,15 +11,16 @@ Provides:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal, InvalidOperation
 import io
 import re
+import struct
 from typing import Any
+import warnings
 
 from flask import Blueprint, jsonify, request
-from PIL import Image, ImageOps, UnidentifiedImageError
-import pytesseract
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
@@ -34,6 +35,13 @@ IMAGE_EXTENSION_MIME_MAP = {
     "webp": "image/webp",
 }
 ALLOWED_IMAGE_EXTENSIONS = frozenset(IMAGE_EXTENSION_MIME_MAP.keys())
+
+# Accommodate typical 12 MP phone photos, but bound both decoding and OCR work.
+MAX_IMAGE_SIDE = 8192
+MAX_IMAGE_PIXELS = 16_000_000
+MAX_OCR_SIDE = 4096
+MAX_OCR_PIXELS = 4_000_000
+OCR_TIMEOUT_SECONDS = 15
 
 ALLOWED_CATEGORIES = (
     "Electronics",
@@ -264,10 +272,12 @@ def _extract_extension(filename: str) -> str:
 def validate_receipt_image(
     file_storage: FileStorage | None,
     max_bytes: int | None = None,
+    *,
+    for_scan: bool = False,
 ) -> bytes:
     """Validate an uploaded receipt image and return its raw bytes."""
     if file_storage is None or not file_storage.filename:
-        raise ReceiptOCRError("Please select a receipt image to scan.", status_code=400)
+        raise ReceiptOCRError("Please select a receipt image.", status_code=400)
 
     safe_name = secure_filename(file_storage.filename)
     if not safe_name:
@@ -277,7 +287,7 @@ def validate_receipt_image(
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         allowed = ", ".join(sorted(ALLOWED_IMAGE_EXTENSIONS))
         raise ReceiptOCRError(
-            f"Unsupported image type. Please upload one of: {allowed}.",
+            f"Unsupported image type. Supported extensions are {allowed}.",
             status_code=415,
         )
 
@@ -288,7 +298,7 @@ def validate_receipt_image(
             pass
         elif reported != expected_mime:
             raise ReceiptOCRError(
-                f"Unsupported or mismatched MIME type '{reported}' for .{ext} image.",
+                "The receipt image type does not match its filename.",
                 status_code=415,
             )
 
@@ -304,36 +314,100 @@ def validate_receipt_image(
         )
 
     pos = file_storage.stream.tell()
-    file_storage.stream.seek(0)
-    raw_bytes = file_storage.stream.read()
-    file_storage.stream.seek(pos)
+    try:
+        file_storage.stream.seek(0)
+        raw_bytes = file_storage.stream.read()
+    finally:
+        file_storage.stream.seek(pos)
+
+    with _open_image(raw_bytes) as img:
+        if expected_mime != f"image/{img.format.lower()}":
+            raise ReceiptOCRError("Image contents do not match the receipt filename.", 415)
+        img.verify()
+    # verify() checks structure. Reopen to decode pixels, either here for
+    # attachment or during OCR preprocessing, never twice in the same request.
+    if not for_scan:
+        with _open_image(raw_bytes) as img:
+            img.load()
     return raw_bytes
+
+
+def _ocr_size(width: int, height: int) -> tuple[int, int]:
+    """At most double small print, respecting both limits for tall receipts."""
+    scale = min(
+        2 if width < 1000 else 1,
+        MAX_OCR_SIDE / max(width, height),
+        (MAX_OCR_PIXELS / (width * height)) ** 0.5,
+    )
+    return max(1, int(width * scale)), max(1, int(height * scale))
+
+
+@contextmanager
+def _open_image(image_bytes: bytes):
+    """Bound the image before decoding and translate Pillow errors for both routes."""
+    # Keep the manual form usable even when optional local OCR setup is incomplete.
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise ReceiptOCRError(
+            "Receipt images are unavailable. You can enter details manually and save without a receipt.", 503
+        ) from exc
+
+    formats = ("PNG", "JPEG", "WEBP")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(image_bytes), formats=formats) as img:
+                if max(img.size) > MAX_IMAGE_SIDE or img.width * img.height > MAX_IMAGE_PIXELS:
+                    raise Image.DecompressionBombError()
+                if getattr(img, "is_animated", False):
+                    raise ReceiptOCRError("Please select a single still receipt photo.", 415)
+                yield img
+    except ReceiptOCRError:
+        raise
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ReceiptOCRError(
+            "Receipt dimensions are too large. Use up to 16 megapixels and 8192 pixels per side.", 413
+        ) from exc
+    except (OSError, ValueError, SyntaxError, EOFError, struct.error, OverflowError) as exc:
+        raise ReceiptOCRError(
+            "Could not read the uploaded image. Choose a clear PNG, JPEG or WebP photo or enter details manually.",
+            422,
+        ) from exc
 
 
 def extract_text_from_image(image_bytes: bytes) -> str:
     """Preprocess receipt image bytes and extract text using Tesseract OCR."""
     try:
-        with Image.open(io.BytesIO(image_bytes)) as img:
-            img = ImageOps.exif_transpose(img)
-            img = img.convert("L")
-            img = ImageOps.autocontrast(img)
-            if img.width < 1000:
-                scale = max(2, int(1200 / max(img.width, 1)))
-                img = img.resize(
-                    (img.width * scale, img.height * scale),
-                    Image.Resampling.LANCZOS,
-                )
-            text = pytesseract.image_to_string(img, config="--oem 3 --psm 6")
-    except pytesseract.TesseractNotFoundError as exc:
+        from PIL import Image, ImageOps
+        import pytesseract
+    except ImportError as exc:
+        raise ReceiptOCRError("OCR is unavailable. Please enter the details manually.", 503) from exc
+
+    with _open_image(image_bytes) as img:
+        gray = ImageOps.exif_transpose(img).convert("L")
+        size = _ocr_size(*gray.size)
+        if size != gray.size:
+            gray = gray.resize(size, Image.Resampling.LANCZOS)
+        prepared = ImageOps.autocontrast(gray)
+    with prepared:
+        return _recognize(prepared, pytesseract)
+
+
+def _recognize(img, engine) -> str:
+    try:
+        text = engine.image_to_string(img, config="--oem 3 --psm 6", timeout=OCR_TIMEOUT_SECONDS)
+    except engine.TesseractNotFoundError as exc:
         raise ReceiptOCRError(
             "OCR engine (Tesseract) is not available on the server. You can still enter purchase details manually.",
             status_code=503,
         ) from exc
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise ReceiptOCRError(
-            "Could not read the uploaded image. Please upload a clear PNG, JPG, or WEBP receipt photo, or enter the details manually.",
-            status_code=422,
-        ) from exc
+    except (RuntimeError, OSError, ValueError) as exc:
+        if isinstance(exc, RuntimeError) and "timeout" in str(exc).lower():
+            raise ReceiptOCRError(
+                "Receipt scanning timed out. Try a smaller photo or enter details manually.", 504
+            ) from exc
+        raise ReceiptOCRError("OCR failed. Please try again or enter the details manually.", 503) from exc
 
     return (text or "").strip()
 
@@ -426,50 +500,103 @@ def _extract_date(text: str) -> str | None:
     return None
 
 
+_CURRENCY = r"(?:[$€£₺]|USD|EUR|GBP|TRY|TL)"
+_AMOUNT = r"(?:\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}(?:\.\d{3})+,\d{2}|\d+[.,]\d{2})"
+_PRICE_LINE = re.compile(
+    rf"^(.*?)\s*({_CURRENCY})?\s*({_AMOUNT})\s*({_CURRENCY})?\s*$", re.IGNORECASE
+)
+_TOTAL_LABELS = (
+    r"grand total|final total|genel toplam",
+    r"total|total amount|purchase total|order total|invoice total|toplam",
+)
+_PAID_LABEL = re.compile(
+    r"amount paid|total paid|total amount paid|paid(?: in full)?|[öo]denen tutar", re.I
+)
+_DUE_LABEL = re.compile(
+    r"(?:(?:remaining|outstanding) )?balance(?: due)?|(?:amount|total) due|"
+    r"(?:amount )?(?:remaining|outstanding)|[öo]denecek tutar", re.I
+)
+_PARTIAL_PAYMENT = re.compile(
+    r"\b(?:partial(?:ly)?|deposits?|down payment|install?ments?)\b", re.I
+)
+_FINANCIAL_NOISE = re.compile(
+    r"\b(?:sub[ -]?total|total|tax(?:es|able)?|vat|kdv|topkdv|toplam|ara toplam|"
+    r"discount(?:s|ed)?|savings?|saved|coupon|rebate|refund|change|cash|tender(?:ed)?|"
+    r"payments?|paid|balance|due|credit|debit|card|visa|mastercard|amex|"
+    r"deposits?|install?ments?|outstanding|remaining|advance|financ(?:ed|ing)|"
+    r"tip|fee|shipping|rounding|points|indirim|tasarruf|nakit|para [üu]st[üu])\b",
+    re.IGNORECASE,
+)
+
+
 def _extract_price(lines: list[str]) -> str | None:
-    """Extract the total purchase price from receipt lines."""
-    money_pattern = r"(?:[$€£₺]|USD|EUR|GBP|TRY|TL)?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})|\d+(?:[.,]\d{2}))\s*(?:[$€£₺]|USD|EUR|GBP|TRY|TL)?"
-
-    # Priority 1: Explicit Total / Grand Total / Amount Paid / Toplam lines
-    total_re = re.compile(
-        rf"\b(?:grand\s+total|total\s+paid|amount\s+paid|total\s+due|balance\s+due|total|toplam|price)\b[^0-9\n]*{money_pattern}",
-        re.IGNORECASE,
-    )
-    total_candidates: list[str] = []
+    """A payment or an outstanding balance is not necessarily the purchase cost."""
+    totals = [set() for _ in _TOTAL_LABELS]
+    payments: set[str] = set()
+    prices: set[str] = set()
+    settled = False
+    partial = False
+    other_amounts = False
     for line in lines:
-        if re.search(r"\bsub\s*total\b", line, re.IGNORECASE):
+        if _PARTIAL_PAYMENT.search(line):
+            partial = True
+        if re.fullmatch(r"paid in full[.!]?", line, re.I):
+            settled = True
+        match = _PRICE_LINE.fullmatch(line.strip())
+        if not match:
             continue
-        match = total_re.search(line)
-        if match:
-            parsed = _parse_money(match.group(1))
-            if parsed is not None:
-                total_candidates.append(parsed)
-    if total_candidates:
-        return total_candidates[-1]
+        label, prefix, raw, suffix = match.groups()
+        label = label.strip(" :*#=")
+        if re.search(r"\d[.,]\d{2}|[-−(.,]$", label):
+            other_amounts = True
+            continue  # Multiple amounts, malformed grouping or negative value.
+        if _DUE_LABEL.fullmatch(label):
+            if re.fullmatch(r"0+[.,]00", raw):
+                settled = True
+            else:
+                partial = True
+            continue
+        parsed = _parse_money(raw)
+        if parsed is None:
+            continue
 
-    # Priority 2: Subtotal or explicit currency-marked amount (pick largest)
-    currency_re = re.compile(
-        r"(?:[$€£₺]\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})|\d+(?:[.,]\d{2}))|"
-        r"(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})|\d+(?:[.,]\d{2}))\s*(?:USD|EUR|GBP|TRY|TL|[$€£₺]))",
-        re.IGNORECASE,
-    )
-    amounts: list[Decimal] = []
-    for line in lines:
-        for m in currency_re.finditer(line):
-            raw = m.group(1) or m.group(2)
-            parsed = _parse_money(raw)
-            if parsed is not None:
-                amounts.append(Decimal(parsed))
-    if amounts:
-        return f"{max(amounts):.2f}"
+        for rank, pattern in enumerate(_TOTAL_LABELS):
+            if re.fullmatch(pattern, label, re.IGNORECASE):
+                totals[rank].add(parsed)
+                break
+        else:
+            if _PAID_LABEL.fullmatch(label):
+                payments.add(parsed)
+                if label.casefold() == "paid in full":
+                    settled = True
+            elif _FINANCIAL_NOISE.search(label):
+                other_amounts = True
+            elif label.casefold() == "price" or prefix or suffix:
+                prices.add(parsed)
 
-    return None
+    for amounts in totals:
+        if amounts:
+            return next(iter(amounts)) if len(amounts) == 1 else None
+    if partial:
+        return None
+    if payments:
+        if len(payments) == 1 and (settled or (payments == prices and not other_amounts)):
+            return next(iter(payments))
+        return None
+    # A single currency-marked item or Price line can stand alone.
+    return next(iter(prices)) if len(prices) == 1 and not other_amounts else None
 
 
 def _extract_warranty_months(text: str) -> int | None:
     """Extract warranty duration in months from phrases like '24 months' or '2 year warranty'."""
+    # OCR may split a label and its value. Join only a complete duration on
+    # the very next line, never a later financing term or an unrelated number.
+    text = re.sub(
+        r"^(warranty|garanti) ?[:-]\n(?=\d{1,3} ?(?:months?|mos?|ay|years?|yrs?|y[ıi]l)$)",
+        r"\1: ", text, flags=re.I | re.M,
+    )
     m_months = re.search(
-        r"(?:warranty|garanti)[^\n]{0,25}?(\d{1,3})\s*(?:months?|mos?|ay)\b|"
+        r"(?:warranty|garanti)[^\n]{0,25}?(?<!\d)(\d{1,3})\s*(?:months?|mos?|ay)\b|"
         r"\b(\d{1,3})\s*-?\s*(?:months?|mos?|ay)\s*(?:warranty|garanti)\b",
         text,
         re.IGNORECASE,
@@ -480,7 +607,7 @@ def _extract_warranty_months(text: str) -> int | None:
             return months
 
     m_years = re.search(
-        r"(?:warranty|garanti)[^\n]{0,25}?(\d{1,2})\s*(?:years?|yrs?|y[ıi]l)\b|"
+        r"(?:warranty|garanti)[^\n]{0,25}?(?<!\d)(\d{1,2})\s*(?:years?|yrs?|y[ıi]l)\b|"
         r"\b(\d{1,2})\s*-?\s*(?:years?|yrs?|y[ıi]l)\s*(?:warranty|garanti)\b",
         text,
         re.IGNORECASE,
@@ -507,18 +634,15 @@ def _extract_retailer(lines: list[str], full_text: str) -> str | None:
         if re.search(rf"\b{re.escape(retailer.lower())}\b", lower_text):
             return retailer
 
-    # Fallback: first clean header line (within top 3 lines) that looks like a store name
-    for line in lines[:3]:
-        cleaned = line.strip(" -:|*#")
-        if len(cleaned) < 3 or len(cleaned) > 60:
-            continue
-        if _HEADER_NOISE_RE.match(cleaned):
-            continue
-        if ":" in cleaned or re.search(r"\d{2,}", cleaned):
-            continue
-        if sum(ch.isalpha() for ch in cleaned) >= 3:
-            return cleaned
-
+    # A lone OCR fragment or a product description is not evidence of a store.
+    if len(lines) < 2:
+        return None
+    header = lines[0].strip(" -:|*#")
+    if (3 <= len(header) <= 60 and not re.search(r"[:\d]", header)
+            and not _HEADER_NOISE_RE.match(header) and not _FINANCIAL_NOISE.search(header)
+            and not _infer_category(header)
+            and re.search(r"\b(store|shop|market|mart|ltd|inc|llc|gmbh)\b", header, re.IGNORECASE)):
+        return header
     return None
 
 
@@ -552,22 +676,19 @@ def _extract_product_name(lines: list[str], retailer: str | None, brand: str | N
     for line in lines:
         m = re.match(r"^(?:item|product(?:\s+name)?|description)\s*[:\-]\s*(.+)$", line, re.IGNORECASE)
         if m:
-            candidate = re.sub(r"\s+(?:[$€£₺]|USD|EUR|GBP|TRY|TL)?\s*\d+[.,]\d{2}.*$", "", m.group(1)).strip(" -:|")
+            candidate = re.sub(rf"\s+{_CURRENCY}?\s*{_AMOUNT}.*$", "", m.group(1)).strip(" -:|")
             if len(candidate) >= 2:
                 return candidate[:100]
 
     # 2. Line containing a price on the right (classic receipt line item)
-    skip_re = re.compile(
-        r"\b(total|subtotal|sub total|tax|vat|kdv|discount|change|cash|card|visa|mastercard|payment|paid|due|balance|qty|date|warranty|garanti)\b",
-        re.IGNORECASE,
-    )
+    skip_re = re.compile(r"\b(qty|date|warranty|garanti|price|retailer|store|merchant|seller)\b", re.IGNORECASE)
     for line in lines:
-        if skip_re.search(line):
+        if skip_re.search(line) or _FINANCIAL_NOISE.search(line):
             continue
         if retailer and line.strip().lower() == retailer.lower():
             continue
         m = re.match(
-            r"^(?:\d+\s*[xX]\s+)?(.+?)\s+(?:[$€£₺]|USD|EUR|GBP|TRY|TL)?\s*\d{1,3}(?:[.,]\d{3})*[.,]\d{2}\s*(?:[$€£₺]|USD|EUR|GBP|TRY|TL)?$",
+            rf"^(?:\d+\s*[xX]\s+)?(.+?)\s+{_CURRENCY}?\s*{_AMOUNT}\s*{_CURRENCY}?$",
             line,
         )
         if m:
@@ -578,7 +699,7 @@ def _extract_product_name(lines: list[str], retailer: str | None, brand: str | N
     # 3. Line mentioning the detected brand
     if brand:
         for line in lines:
-            if skip_re.search(line):
+            if skip_re.search(line) or _FINANCIAL_NOISE.search(line):
                 continue
             if retailer and line.strip().lower() == retailer.lower():
                 continue
@@ -625,7 +746,13 @@ def parse_receipt_text(raw_text: str) -> dict[str, Any]:
     if warranty_months is not None:
         fields["warranty_months"] = warranty_months
 
-    brand = _extract_brand(lines, normalized_text)
+    product_lines = [
+        line for line in lines
+        if line.casefold() != (retailer or "").casefold()
+        and not re.match(r"^(?:store|retailer|merchant|vendor|seller|shop|tel|phone|fax)\s*[:\-]", line, re.I)
+    ]
+    product_text = "\n".join(product_lines)
+    brand = _extract_brand(product_lines, product_text)
     if brand:
         fields["brand"] = brand
 
@@ -633,12 +760,12 @@ def parse_receipt_text(raw_text: str) -> dict[str, Any]:
     if model:
         fields["model"] = model
 
-    name = _extract_product_name(lines, retailer, brand)
+    name = _extract_product_name(product_lines, retailer, brand)
     if name:
         fields["name"] = name
 
     category_source = " ".join(
-        part for part in (name, brand, model, normalized_text) if part
+        part for part in (name, brand, model, product_text) if part
     )
     category = _infer_category(category_source)
     if category:
@@ -652,7 +779,7 @@ def scan_receipt_file(
     max_bytes: int | None = None,
 ) -> dict[str, Any]:
     """Validate, OCR, and parse an uploaded receipt image."""
-    image_bytes = validate_receipt_image(file_storage, max_bytes=max_bytes)
+    image_bytes = validate_receipt_image(file_storage, max_bytes=max_bytes, for_scan=True)
     raw_text = extract_text_from_image(image_bytes)
     if not raw_text or not raw_text.strip():
         raise ReceiptOCRError(
@@ -686,5 +813,7 @@ def scan_receipt():
         result = scan_receipt_file(uploaded)
     except ReceiptOCRError as exc:
         return jsonify({"error": str(exc)}), exc.status_code
+    except OSError:
+        return jsonify({"error": "Could not read the receipt. Retry or enter the details manually."}), 503
 
     return jsonify(result), 200
