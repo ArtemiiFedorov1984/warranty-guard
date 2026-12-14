@@ -1,4 +1,5 @@
 ﻿import math
+import sqlite3
 from collections import Counter
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -21,20 +22,26 @@ from warranty import (
     get_warranty_status,
     sort_by_warranty_priority,
 )
-from document_upload import document_upload_bp, format_size_limit, wants_json_response
+from document_upload import (
+    DEFAULT_UPLOAD_FOLDER,
+    DocumentUploadError,
+    document_upload_bp,
+    format_size_limit,
+    store_document_file,
+    wants_json_response,
+)
+from receipt_ocr import ReceiptOCRError, receipt_ocr_bp, validate_receipt_image
 from document_view import document_view_bp, list_purchase_documents
 from auth import current_user_id, init_app as init_auth
 
-ROOT = Path(__file__).resolve().parent
-
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
-app.config["UPLOAD_FOLDER"] = str(ROOT / "uploads")
+app.config["UPLOAD_FOLDER"] = str(DEFAULT_UPLOAD_FOLDER)
 app.register_blueprint(document_upload_bp)
 app.register_blueprint(document_view_bp)
+app.register_blueprint(receipt_ocr_bp)
 
-(ROOT / "instance").mkdir(exist_ok=True)
-(ROOT / "uploads").mkdir(exist_ok=True)
+DEFAULT_UPLOAD_FOLDER.mkdir(exist_ok=True)
 
 # Create the tables on startup so a fresh clone works. Safe to repeat
 # (CREATE TABLE IF NOT EXISTS). Tests point database.DATABASE_PATH at a
@@ -117,6 +124,15 @@ def handle_request_too_large(_exc):
     size_label = format_size_limit(limit) if isinstance(limit, int) and limit > 0 else "5 MB"
     message = f"Document is too large. Maximum allowed file size is {size_label}."
 
+    if request.endpoint == "receipt_ocr.scan_receipt":
+        return jsonify({"error": f"Receipt upload is too large. Keep the request under {size_label}."}), 413
+
+    if request.endpoint == "save_item":
+        return render_template(
+            "form_error.html",
+            message=f"Upload exceeds {size_label}. Go back and choose a smaller receipt or save without it.",
+        ), 413
+
     if request.endpoint == "document_upload.upload_document":
         purchase_id = (request.view_args or {}).get("purchase_id")
         if not isinstance(purchase_id, int) or get_purchase_for_user(purchase_id, current_user_id()) is None:
@@ -138,11 +154,18 @@ def add_item():
     return render_template("add_item.html")
 
 
-def invalid_form(message):
+def wants_receipt():
+    values = request.form.getlist("attach_receipt")
+    return not values or "1" in values
+
+
+def invalid_form(message, status=400):
     """Show the add form again with the error and the submitted values."""
+    retry = bool(request.files.get("receipt_image")) or request.form.get("receipt_retry") == "1"
     return render_template(
-        "add_item.html", error=message, form=request.form
-    ), 400
+        "add_item.html", error=message, form=request.form,
+        attach_receipt=wants_receipt(), receipt_retry=retry,
+    ), status
 
 
 def warranty_end_is_representable(start, months):
@@ -222,9 +245,26 @@ def save_item():
     if error is not None:
         return invalid_form(error)
 
-    new_id = create_purchase(data, user_id=current_user_id())
+    user_id = current_user_id()
+    attach = wants_receipt()
+    receipt = request.files.get("receipt_image") if attach else None
+    try:
+        if receipt:
+            validate_receipt_image(receipt)
+            with store_document_file(receipt) as metadata:
+                new_id = create_purchase(data, user_id=user_id, receipt=metadata)
+        elif attach and request.form.get("receipt_retry") == "1":
+            return invalid_form("The receipt is missing. Select it again or turn off attachment.")
+        else:
+            new_id = create_purchase(data, user_id=user_id)
+    except (ReceiptOCRError, DocumentUploadError) as exc:
+        return invalid_form(str(exc), exc.status_code)
+    except (OSError, sqlite3.Error):
+        app.logger.exception("Failed to save purchase or receipt")
+        return invalid_form("Could not save the purchase. Please try again.", 503)
 
     return redirect(f"/items/{new_id}")
+
 
 @app.route("/items/<int:item_id>/edit", methods=["GET", "POST"])
 def edit_item(item_id):

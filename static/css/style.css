@@ -1211,3 +1211,67 @@ a:hover {
         gap: var(--space-3);
     }
 }
+
+/* Add Item receipt scanner */
+.receipt-scanner {
+    margin-bottom: var(--space-6);
+    padding: var(--space-4);
+    border: 1px solid var(--primary-border);
+    border-radius: var(--radius-md);
+    background: var(--primary-soft);
+}
+
+.receipt-scanner h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+.receipt-scanner .upload-controls {
+    margin-top: var(--space-2);
+    padding: 0;
+}
+
+.receipt-scanner .receipt-actions,
+.receipt-scanner .receipt-actions label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.receipt-scanner .receipt-actions {
+    flex-wrap: wrap;
+    margin-top: var(--space-3);
+}
+
+.receipt-scanner input[type="checkbox"] {
+    flex: none;
+    width: var(--space-4);
+    height: var(--space-4);
+    margin: 0;
+}
+
+.receipt-scanner [hidden] {
+    display: none;
+}
+
+.receipt-scanner .btn:disabled {
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--muted-strong);
+    cursor: default;
+}
+
+.receipt-scanner [role="status"]:not(:empty),
+.receipt-scanner img {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-sm);
+}
+
+.receipt-scanner img {
+    display: block;
+    max-width: 100%;
+    max-height: 14rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    object-fit: contain;
+}

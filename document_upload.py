@@ -6,6 +6,8 @@ without modifying shared files or duplicating routes owned by Developers 1-4.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+import logging
 from pathlib import Path
 import uuid
 
@@ -16,6 +18,7 @@ from werkzeug.utils import secure_filename
 import database
 
 ROOT = Path(__file__).resolve().parent
+DEFAULT_UPLOAD_FOLDER = ROOT / "uploads"
 DEFAULT_MAX_BYTES = 5 * 1024 * 1024  # Matches app.py MAX_CONTENT_LENGTH (5 MB)
 
 EXTENSION_MIME_MAP = {
@@ -47,7 +50,7 @@ def _resolve_upload_folder(upload_folder: str | Path | None = None) -> Path:
             return Path(configured)
     except RuntimeError:
         pass
-    return ROOT / "uploads"
+    return DEFAULT_UPLOAD_FOLDER
 
 
 def _resolve_max_bytes(max_bytes: int | None = None) -> int:
@@ -107,16 +110,13 @@ def _measure_stream_size(file_storage: FileStorage) -> int:
     return size
 
 
-def save_uploaded_document(
-    purchase_id: int,
+@contextmanager
+def store_document_file(
     file_storage: FileStorage | None,
     upload_folder: str | Path | None = None,
     max_bytes: int | None = None,
-) -> dict:
-    """Validate an uploaded receipt/warranty file, save it to disk, and log it in SQLite."""
-    if database.get_purchase(purchase_id) is None:
-        raise DocumentUploadError("Purchase not found.", status_code=404)
-
+):
+    """Keep the new file only if writing it and committing its metadata succeed."""
     if file_storage is None or not file_storage.filename:
         raise DocumentUploadError("No document file was provided.", status_code=400)
 
@@ -150,20 +150,37 @@ def save_uploaded_document(
 
     stored_filename = f"{uuid.uuid4().hex}.{ext}"
     destination = target_dir / stored_filename
-    file_storage.save(destination)
-
+    # Exclusive creation keeps cleanup from ever targeting a pre-existing file.
+    output = destination.open("xb")
     try:
-        doc_id = database.create_document(
-            {
-                "purchase_id": purchase_id,
-                "original_filename": safe_original,
-                "stored_filename": stored_filename,
-                "mime_type": mime_type,
-            }
-        )
+        with output:
+            file_storage.stream.seek(0)
+            file_storage.save(output)
+        yield {
+            "original_filename": safe_original,
+            "stored_filename": stored_filename,
+            "mime_type": mime_type,
+        }
     except Exception:
-        destination.unlink(missing_ok=True)
+        try:
+            destination.unlink(missing_ok=True)
+        except OSError:
+            logging.getLogger(__name__).exception("Could not remove incomplete document %s", stored_filename)
         raise
+
+
+def save_uploaded_document(
+    purchase_id: int,
+    file_storage: FileStorage | None,
+    upload_folder: str | Path | None = None,
+    max_bytes: int | None = None,
+) -> dict:
+    """Validate an uploaded receipt/warranty file, save it to disk, and log it in SQLite."""
+    if database.get_purchase(purchase_id) is None:
+        raise DocumentUploadError("Purchase not found.", status_code=404)
+
+    with store_document_file(file_storage, upload_folder, max_bytes) as metadata:
+        doc_id = database.create_document({**metadata, "purchase_id": purchase_id})
 
     document = database.get_document(doc_id)
     assert document is not None

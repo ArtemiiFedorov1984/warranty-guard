@@ -14,8 +14,46 @@
     {% endif %}
 
     <form action="{{ url_for('edit_item', item_id=item_id) if edit_mode else url_for('save_item') }}"
+          {% if not edit_mode %}enctype="multipart/form-data"{% endif %}
           method="POST" class="panel purchase-form" {% if error %}aria-describedby="purchase-error"{% endif %}>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% if not edit_mode %}
+        <section class="receipt-scanner upload-form" aria-labelledby="receipt-scanner-heading">
+            <h2 id="receipt-scanner-heading">Scan a receipt (optional)</h2>
+            <p class="field-help" id="receipt-help">
+                Choose a PNG, JPEG or WebP photo, or enter details manually.
+                Large photos are resized on this device. Review and correct auto-filled details before saving.
+            </p>
+            {% if receipt_retry %}
+            <input type="hidden" name="receipt_retry" value="1">
+            <p id="receipt-retry" class="flash">
+                Browsers cannot restore file selections. Select the receipt again to attach it,
+                or uncheck the attachment option to save without it.
+            </p>
+            {% endif %}
+            <label for="receipt_image">Receipt image</label>
+            <div class="upload-controls">
+                <input type="file" id="receipt_image" name="receipt_image" accept="image/png,image/jpeg,image/webp"
+                       aria-describedby="receipt-help{% if receipt_retry %} receipt-retry{% endif %}"
+                       data-max-bytes="{{ config.MAX_CONTENT_LENGTH }}">
+                <button type="button" class="btn btn-primary" id="scan-receipt-btn" disabled
+                        data-scan-url="{{ url_for('receipt_ocr.scan_receipt') }}">Scan &amp; Auto-Fill</button>
+            </div>
+            <div class="receipt-actions">
+                <button type="button" class="btn" id="receipt-camera" hidden>Take photo</button>
+                <button type="button" class="btn" id="remove-receipt" hidden>Remove image</button>
+                <input type="hidden" name="attach_receipt" value="0">
+                <label for="attach_receipt">
+                    <input type="checkbox" id="attach_receipt" name="attach_receipt" value="1"
+                           {% if attach_receipt | default(true) %}checked{% endif %}>
+                    Attach the selected receipt when saving
+                </label>
+            </div>
+            <div id="scan-status" role="status" aria-live="polite" aria-atomic="true"></div>
+            <img id="receipt-preview" alt="Selected receipt preview" hidden>
+        </section>
+        {% endif %}
 
         <fieldset>
             <legend>Product Details</legend>
