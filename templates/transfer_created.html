@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Transfer QR Code - Warranty Guard{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{{ url_for('item_details', item_id=offer.purchase_id) }}">Back to Item Details</a>
+
+<section class="panel item-section transfer-panel" aria-labelledby="transfer-heading">
+    <h1 id="transfer-heading">Transfer {{ offer.purchase_name }}</h1>
+    <p>Share this invitation only with the intended recipient. Anyone else with the link
+       can sign in and accept the purchase.</p>
+    {% if qr_svg %}
+    <div class="transfer-qr" role="img" aria-label="QR code containing the transfer link">{{ qr_svg | safe }}</div>
+    {% else %}
+    <p class="form-error" role="alert">QR generation is unavailable. Share the private link below instead.</p>
+    {% endif %}
+    <div class="field">
+        <label for="transfer-link">Transfer link</label>
+        <input id="transfer-link" type="text" readonly value="{{ link }}" aria-describedby="transfer-expiry">
+    </div>
+    <p class="transfer-note" id="transfer-expiry">Valid once for 24 hours, until
+       <time datetime="{{ offer.expires_at | replace(' ', 'T') }}Z">{{ offer.expires_at }} UTC</time>.
+       This link is shown only here. Cancel or replace it from Item Details to invalidate it.</p>
+    <p class="transfer-note">If accepted, the purchase <strong>and its attached documents</strong> move to the
+       recipient and you will lose access to them.</p>
+    <p class="transfer-note">Links using 127.0.0.1 or localhost only work on this computer.</p>
+</section>
+{% endblock %}

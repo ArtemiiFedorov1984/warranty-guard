@@ -1,9 +1,11 @@
 ﻿import math
+import os
 import sqlite3
 from collections import Counter
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, render_template, request, redirect, url_for, abort
 from werkzeug.exceptions import NotFound, RequestEntityTooLarge
@@ -14,6 +16,11 @@ from database import (
     list_purchases_for_user,
     update_purchase_for_user,
     delete_purchase_for_user,
+    create_transfer as create_transfer_record,
+    get_pending_transfer_for_user,
+    cancel_transfer_for_user,
+    get_transfer_offer,
+    accept_transfer as accept_transfer_record,
 )
 from warranty import (
     STATUS_PRIORITY,
@@ -32,13 +39,16 @@ from document_upload import (
     wants_json_response,
 )
 from receipt_ocr import ALLOWED_CATEGORIES, ReceiptOCRError, receipt_ocr_bp, validate_receipt_image
-from document_view import display_date, document_view_bp, list_purchase_documents
+from document_view import DocumentNotFoundError, display_date, document_view_bp, list_purchase_documents
 from auth import current_user_id, init_app as init_auth
 
 app = Flask(__name__)
 app.jinja_env.globals["purchase_categories"] = ALLOWED_CATEGORIES
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["UPLOAD_FOLDER"] = str(DEFAULT_UPLOAD_FOLDER)
+app.config["TRANSFER_ORIGIN"] = os.environ.get(
+    "WARRANTY_GUARD_TRANSFER_ORIGIN", "http://127.0.0.1:5000"
+)
 app.register_blueprint(document_upload_bp)
 app.register_blueprint(document_view_bp)
 app.register_blueprint(receipt_ocr_bp)
@@ -129,12 +139,16 @@ def render_item_details(item_id: int, upload_error: str | None = None, status: i
         abort(404)
 
     add_warranty_details(item, date.today())
-    documents = list_purchase_documents(item_id)
+    try:
+        documents = list_purchase_documents(item_id, user_id=current_user_id())
+    except DocumentNotFoundError:
+        abort(404)
 
     return render_template(
         "item_details.html",
         item=item,
         documents=documents,
+        pending_transfer=get_pending_transfer_for_user(item_id, current_user_id()),
         upload_error=upload_error,
     ), status
 
@@ -372,6 +386,89 @@ def delete_item(item_id):
         ), 500
 
     return redirect(url_for("dashboard"), code=303)
+
+# --- Ownership transfer (SCRUM-23 issue, SCRUM-24 accept) ------------------
+
+def _transfer_origin() -> str | None:
+    """Build invitations only for the configured origin, never the request Host."""
+    origin = app.config["TRANSFER_ORIGIN"]
+    if not origin or len(origin) > 300 or "\\" in origin or any(c.isspace() for c in origin):
+        return None
+    try:
+        parts = urlsplit(origin)
+        if (parts.scheme not in ("http", "https") or not parts.hostname or parts.port == 0
+                or parts.username is not None or parts.path not in ("", "/")
+                or "?" in origin or "#" in origin):
+            return None
+    except ValueError:
+        return None
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def _transfer_message(message: str, status: int):
+    return render_template("form_error.html", message=message), status
+
+
+@app.post("/items/<int:item_id>/transfer")
+def create_transfer(item_id):
+    """Owner issues (or re-issues) a transfer invitation and sees its QR once."""
+    origin = _transfer_origin()
+    if not origin:
+        return _transfer_message("The transfer site address is not configured correctly.", 503)
+    token = create_transfer_record(item_id, current_user_id())
+    if token is None:
+        abort(404)
+    # A concurrent cancellation or reissue may have replaced this exact invitation.
+    offer = get_transfer_offer(token)
+    if offer is None:
+        return _transfer_message("This invitation is no longer available. Check the purchase.", 409)
+    link = origin + url_for("transfer_offer", token=token, _external=False)
+    try:
+        import segno
+    except ImportError:
+        # The private link remains usable if the local QR dependency is missing.
+        qr_svg = None
+    else:
+        qr_svg = segno.make(link, error="m").svg_inline(scale=6, border=4, omitsize=True)
+    return render_template("transfer_created.html", offer=offer, link=link, qr_svg=qr_svg)
+
+
+@app.post("/items/<int:item_id>/transfer/cancel")
+def cancel_transfer(item_id):
+    cancel_transfer_for_user(item_id, current_user_id())
+    return redirect(url_for("item_details", item_id=item_id), code=303)
+
+
+@app.get("/transfer/accept")
+def transfer_offer():
+    """Confirmation page. A GET (e.g. scanning the QR) never changes anything."""
+    tokens = request.args.getlist("token")
+    token = tokens[0] if len(tokens) == 1 else ""
+    offer = get_transfer_offer(token)
+    if offer is None:
+        return _transfer_message(
+            "This transfer link is invalid, expired or has already been used.", 404
+        )
+    if offer["from_user_id"] == current_user_id():
+        return _transfer_message("You already own this purchase.", 400)
+    return render_template("transfer_accept.html", offer=offer, token=token)
+
+
+@app.post("/transfer/accept")
+def accept_transfer():
+    """Recipient confirms. CSRF and login are enforced by auth.py guards."""
+    if request.form.getlist("confirm_transfer") != ["yes"]:
+        return _transfer_message("Accepting a transfer must be confirmed.", 400)
+    tokens = request.form.getlist("token")
+    result = accept_transfer_record(tokens[0] if len(tokens) == 1 else "", current_user_id())
+    if result == "self":
+        return _transfer_message("You already own this purchase.", 400)
+    if result != "ok":
+        return _transfer_message(
+            "This transfer link is invalid, expired or has already been used.", 404
+        )
+    return redirect(url_for("dashboard"), code=303)
+
 
 if __name__ == "__main__":
     # Debug mode is never hard-coded on; use `flask --app app run --debug`

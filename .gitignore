@@ -224,3 +224,7 @@ __marimo__/
 
 # User-uploaded documents
 /uploads/
+
+# Local transfer integration source packages
+/files.zip
+/Nacer-Integration/

@@ -39,3 +39,26 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL CHECK (length(password_hash) > 0),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Ownership transfers (SCRUM-23/24). Only a SHA-256 hash of the random
+-- transfer token is stored; the token itself exists only in the QR code/link
+-- shown once to the owner. status: pending -> accepted | cancelled.
+-- At most one pending transfer per purchase (reissue cancels the old one).
+-- Install the table and index together on both new and existing databases.
+BEGIN;
+CREATE TABLE IF NOT EXISTS transfers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL
+        REFERENCES purchases(id) ON DELETE CASCADE,
+    from_user_id INTEGER NOT NULL REFERENCES users(id),
+    token_hash TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'cancelled')),
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    accepted_by_user_id INTEGER REFERENCES users(id),
+    accepted_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_one_pending
+    ON transfers(purchase_id) WHERE status = 'pending';
+COMMIT;

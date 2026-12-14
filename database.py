@@ -9,8 +9,12 @@ responsibility of the Flask routes (SCRUM-28). The schema constraints here
 are a safety net: invalid rows raise sqlite3.IntegrityError.
 """
 
+import hashlib
+import re
+import secrets
 import sqlite3
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -47,7 +51,7 @@ def get_connection() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    """Create missing tables, then apply pending migrations. Safe to repeat."""
+    """Create missing tables (including transfers), then migrate existing columns."""
     schema = SCHEMA_PATH.read_text(encoding="utf-8")
     with closing(get_connection()) as connection:
         connection.executescript(schema)
@@ -312,12 +316,44 @@ def create_document(data: dict) -> int:
     return _insert(INSERT_DOCUMENT, DOCUMENT_FIELDS, data)
 
 
+def create_document_for_user(purchase_id: int, user_id: int, metadata: dict) -> dict | None:
+    """Recheck ownership under the write lock after the file has been saved."""
+    if not _valid_user_id(user_id):
+        return None
+    with closing(get_connection()) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        owned = connection.execute(
+            "SELECT 1 FROM purchases WHERE id = ? AND user_id = ?", (purchase_id, user_id)
+        ).fetchone()
+        if owned is None:
+            return None
+        doc_id = connection.execute(
+            INSERT_DOCUMENT, {**metadata, "purchase_id": purchase_id}
+        ).lastrowid
+        return dict(connection.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone())
+
+
 def list_documents(purchase_id: int) -> list[dict]:
     """Return the documents attached to one purchase, oldest first."""
     return _fetch_all(
         "SELECT * FROM documents WHERE purchase_id = ? ORDER BY id",
         (purchase_id,),
     )
+
+
+def list_documents_for_user(purchase_id: int, user_id: int) -> list[dict] | None:
+    """Read owner and documents in one snapshot. None means no owned purchase."""
+    if not _valid_user_id(user_id):
+        return None
+    rows = _fetch_all(
+        """SELECT documents.* FROM purchases
+           LEFT JOIN documents ON documents.purchase_id = purchases.id
+           WHERE purchases.id = ? AND purchases.user_id = ? ORDER BY documents.id""",
+        (purchase_id, user_id),
+    )
+    if not rows:
+        return None
+    return rows if rows[0]["id"] is not None else []
 
 
 def get_document(doc_id: int) -> dict | None:
@@ -351,3 +387,156 @@ def get_user(user_id: int) -> dict | None:
     if not _valid_user_id(user_id):
         return None
     return _fetch_one("SELECT * FROM users WHERE id = ?", (user_id,))
+
+
+# --- Ownership transfers (SCRUM-23/24) --------------------------------------
+# The raw token is never stored: only its SHA-256 hash. Timestamps are UTC
+# strings "YYYY-MM-DD HH:MM:SS" so they compare correctly as text.
+# Documents have no owner column, so they follow the purchase automatically.
+
+TRANSFER_TTL = timedelta(hours=24)
+_TS_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _ts(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).strftime(_TS_FORMAT)
+
+
+def hash_transfer_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def create_transfer(purchase_id: int, user_id: int, now: datetime | None = None) -> str | None:
+    """Issue a new transfer token for a purchase owned by user_id.
+
+    Any earlier pending transfer for the purchase is cancelled in the same
+    transaction (reissue). Returns the raw token (show it once, never store
+    it), or None if user_id does not own the purchase.
+    """
+    if not _valid_user_id(user_id):
+        return None
+    token = secrets.token_urlsafe(32)
+    with closing(get_connection()) as connection:
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            owned = connection.execute(
+                "SELECT 1 FROM purchases WHERE id = ? AND user_id = ?",
+                (purchase_id, user_id),
+            ).fetchone()
+            if owned is None:
+                return None
+            now = now or _utc_now()
+            connection.execute(
+                "UPDATE transfers SET status = 'cancelled' "
+                "WHERE purchase_id = ? AND status = 'pending'",
+                (purchase_id,),
+            )
+            connection.execute(
+                "INSERT INTO transfers "
+                "(purchase_id, from_user_id, token_hash, created_at, expires_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (purchase_id, user_id, hash_transfer_token(token),
+                 _ts(now), _ts(now + TRANSFER_TTL)),
+            )
+    return token
+
+
+def get_pending_transfer_for_user(purchase_id: int, user_id: int,
+                                  now: datetime | None = None) -> dict | None:
+    """The unexpired pending transfer of a purchase owned by user_id, if any."""
+    if not _valid_user_id(user_id):
+        return None
+    return _fetch_one(
+        "SELECT transfers.* FROM transfers JOIN purchases ON purchases.id = transfers.purchase_id "
+        "WHERE purchase_id = ? AND from_user_id = ? AND purchases.user_id = from_user_id "
+        "AND status = 'pending' AND expires_at > ?",
+        (purchase_id, user_id, _ts(now or _utc_now())),
+    )
+
+
+def cancel_transfer_for_user(purchase_id: int, user_id: int) -> bool:
+    """Cancel the pending transfer of a purchase owned by user_id."""
+    if not _valid_user_id(user_id):
+        return False
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            "UPDATE transfers SET status = 'cancelled' "
+            "WHERE purchase_id = ? AND from_user_id = ? AND status = 'pending' "
+            "AND EXISTS (SELECT 1 FROM purchases WHERE id = transfers.purchase_id "
+            "AND user_id = transfers.from_user_id)",
+            (purchase_id, user_id),
+        )
+    return cursor.rowcount > 0
+
+
+def _find_transfer(connection, token: str, now: datetime) -> dict | None:
+    """The pending, unexpired transfer whose purchase is still owned by its
+    sender, joined with the purchase name. None for anything else."""
+    # secrets.token_urlsafe(32) produces 43 unpadded base64url characters.
+    if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+        return None
+    row = connection.execute(
+        """
+        SELECT transfers.*, purchases.name AS purchase_name,
+               purchases.category AS purchase_category
+        FROM transfers JOIN purchases ON purchases.id = transfers.purchase_id
+        WHERE transfers.token_hash = ? AND transfers.status = 'pending'
+          AND transfers.expires_at > ?
+          AND purchases.user_id = transfers.from_user_id
+        """,
+        (hash_transfer_token(token), _ts(now)),
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def get_transfer_offer(token: str, now: datetime | None = None) -> dict | None:
+    """Read-only lookup used to show the confirmation page (changes nothing)."""
+    if not isinstance(token, str) or not token:
+        return None
+    with closing(get_connection()) as connection:
+        return _find_transfer(connection, token, now or _utc_now())
+
+
+def accept_transfer(token: str, user_id: int, now: datetime | None = None) -> str:
+    """Accept a transfer for user_id. Returns "ok", "self" or "invalid".
+
+    Validation, the ownership change and consuming the token happen in one
+    BEGIN IMMEDIATE transaction, so two simultaneous acceptances cannot both
+    succeed. The new owner is always the signed-in user_id, never form input.
+    """
+    if not _valid_user_id(user_id) or not isinstance(token, str) or not token:
+        return "invalid"
+    with closing(get_connection()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            # A competing writer may have held the lock past the expiry time.
+            now = now or _utc_now()
+            transfer = _find_transfer(connection, token, now)
+            if transfer is None:
+                connection.rollback()
+                return "invalid"
+            if transfer["from_user_id"] == user_id:
+                connection.rollback()
+                return "self"
+            moved = connection.execute(
+                "UPDATE purchases SET user_id = ? WHERE id = ? AND user_id = ?",
+                (user_id, transfer["purchase_id"], transfer["from_user_id"]),
+            ).rowcount
+            used = connection.execute(
+                "UPDATE transfers SET status = 'accepted', "
+                "accepted_by_user_id = ?, accepted_at = ? "
+                "WHERE id = ? AND status = 'pending'",
+                (user_id, _ts(now), transfer["id"]),
+            ).rowcount
+            if moved != 1 or used != 1:
+                connection.rollback()
+                return "invalid"
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+    return "ok"

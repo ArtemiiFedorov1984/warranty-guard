@@ -1,0 +1,22 @@
+{% extends "_centered_panel.html" %}
+
+{% block heading %}Accept Transfer{% endblock %}
+{% block introduction %}
+<p>You are about to receive <strong>{{ offer.purchase_name }}</strong> ({{ offer.purchase_category }}).</p>
+<p>The purchase and all its attached documents will move to your account
+   (<bdi>{{ current_user.email }}</bdi>). The previous owner will lose access.</p>
+<p class="transfer-note">This one-time invitation expires
+   <time datetime="{{ offer.expires_at | replace(' ', 'T') }}Z">{{ offer.expires_at }} UTC</time>.</p>
+{% endblock %}
+{% block panel_content %}
+<form action="{{ url_for('accept_transfer') }}" method="POST" class="transfer-confirm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <label class="delete-confirm-label">
+        <input type="checkbox" name="confirm_transfer" value="yes" required>
+        <span>I confirm I want to accept this transfer.</span>
+    </label>
+    <button type="submit" class="btn btn-primary">Accept Transfer</button>
+    <a href="{{ url_for('dashboard') }}" class="btn">Back to Purchases</a>
+</form>
+{% endblock %}

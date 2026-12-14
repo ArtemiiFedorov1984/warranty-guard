@@ -1385,3 +1385,39 @@ a:hover {
     border-radius: var(--radius-sm);
     object-fit: contain;
 }
+
+/* Ownership transfer (SCRUM-23/24) */
+.transfer-qr {
+    background: var(--surface);
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    width: 22rem;
+    max-width: 100%;
+    margin: var(--space-4) auto;
+}
+
+.transfer-qr svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.transfer-panel form + form {
+    margin-top: var(--space-3);
+}
+
+.transfer-note {
+    color: var(--muted-strong);
+    font-size: var(--text-sm);
+}
+
+.transfer-confirm {
+    display: grid;
+    gap: var(--space-3);
+    text-align: left;
+}
+
+.centered-panel:has(.transfer-confirm) {
+    overflow-wrap: anywhere;
+}
