@@ -19,6 +19,9 @@ from werkzeug.security import generate_password_hash
 import database
 import document_upload
 
+# Never collect runtime storage or duplicate tests inside the local handoff.
+collect_ignore = ["instance", "uploads", "Nacer-Integration"]
+
 _TEST_ROOT = Path(tempfile.mkdtemp(prefix="warranty-guard-tests-"))
 database.DATABASE_PATH = _TEST_ROOT / "instance" / "warranty_guard.sqlite3"
 # app.py also creates its upload directory during collection.

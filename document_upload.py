@@ -16,6 +16,7 @@ from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
 import database
+from auth import current_user_id
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_UPLOAD_FOLDER = ROOT / "uploads"
@@ -174,9 +175,21 @@ def save_uploaded_document(
     file_storage: FileStorage | None,
     upload_folder: str | Path | None = None,
     max_bytes: int | None = None,
+    *,
+    user_id: int | None = None,
 ) -> dict:
     """Validate an uploaded receipt/warranty file, save it to disk, and log it in SQLite."""
-    if database.get_purchase(purchase_id) is None:
+    if user_id is not None:
+        with store_document_file(file_storage, upload_folder, max_bytes) as metadata:
+            document = database.create_document_for_user(purchase_id, user_id, metadata)
+            if document is None:
+                # Raising inside the context removes just this request's new file.
+                raise DocumentUploadError("Purchase not found.", status_code=404)
+            return document
+
+    # The standalone blueprint can still work with its original unowned records.
+    purchase = database.get_purchase(purchase_id)
+    if purchase is None or purchase["user_id"] is not None:
         raise DocumentUploadError("Purchase not found.", status_code=404)
 
     with store_document_file(file_storage, upload_folder, max_bytes) as metadata:
@@ -192,7 +205,7 @@ def upload_document(purchase_id: int):
     """Handle multipart document upload for a specific purchase."""
     uploaded_file = request.files.get("document") or request.files.get("file")
     try:
-        document = save_uploaded_document(purchase_id, uploaded_file)
+        document = save_uploaded_document(purchase_id, uploaded_file, user_id=current_user_id())
     except DocumentUploadError as exc:
         if wants_json_response():
             return jsonify({"error": str(exc)}), exc.status_code

@@ -12,6 +12,7 @@ from pathlib import Path
 from flask import Blueprint, current_app, jsonify, render_template, request, send_from_directory
 
 import database
+from auth import current_user_id
 
 ROOT = Path(__file__).resolve().parent
 
@@ -55,8 +56,13 @@ def _resolve_upload_folder(upload_folder: str | Path | None = None) -> Path:
     return ROOT / "uploads"
 
 
-def list_purchase_documents(purchase_id: int) -> list[dict]:
+def list_purchase_documents(purchase_id: int, *, user_id: int | None = None) -> list[dict]:
     """Return attached document metadata for a purchase, or raise 404 if unknown."""
+    if user_id is not None:
+        documents = database.list_documents_for_user(purchase_id, user_id)
+        if documents is None:
+            raise DocumentNotFoundError("Purchase not found.")
+        return documents
     if database.get_purchase(purchase_id) is None:
         raise DocumentNotFoundError("Purchase not found.")
     return database.list_documents(purchase_id)
@@ -65,9 +71,12 @@ def list_purchase_documents(purchase_id: int) -> list[dict]:
 def resolve_document_file(
     doc_id: int,
     upload_folder: str | Path | None = None,
+    *,
+    user_id: int | None = None,
 ) -> tuple[dict, Path, str]:
     """Locate a document record and verify its file safely exists inside upload storage."""
-    doc = database.get_document(doc_id)
+    doc = (database.get_document_for_user(doc_id, user_id)
+           if user_id is not None else database.get_document(doc_id))
     if doc is None:
         raise DocumentNotFoundError("Document not found.")
 
@@ -85,7 +94,7 @@ def resolve_document_file(
 def list_documents_for_item(purchase_id: int):
     """List documents attached to a purchase as JSON or an HTML fragment."""
     try:
-        docs = list_purchase_documents(purchase_id)
+        docs = list_purchase_documents(purchase_id, user_id=current_user_id())
     except DocumentNotFoundError as exc:
         return jsonify({"error": str(exc)}), exc.status_code
 
@@ -98,7 +107,7 @@ def list_documents_for_item(purchase_id: int):
 def view_document(doc_id: int):
     """Serve a stored receipt/warranty file inline or as an attachment (?download=1)."""
     try:
-        doc, upload_dir, stored_filename = resolve_document_file(doc_id)
+        doc, upload_dir, stored_filename = resolve_document_file(doc_id, user_id=current_user_id())
     except DocumentNotFoundError as exc:
         return jsonify({"error": str(exc)}), exc.status_code
 

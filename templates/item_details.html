@@ -85,6 +85,25 @@
     {% include "_document_upload_form.html" %}
 </section>
 
+<section class="panel item-section transfer-panel" aria-labelledby="transfer-section-heading">
+    <h2 id="transfer-section-heading">Transfer Ownership</h2>
+    <p>Give this purchase and its documents to another account. You will lose access once they accept.</p>
+    {% if pending_transfer %}
+    <p>Pending until <time datetime="{{ pending_transfer.expires_at | replace(' ', 'T') }}Z">{{ pending_transfer.expires_at }} UTC</time>.
+       Creating a new invitation immediately invalidates the previous one.</p>
+    <form action="{{ url_for('cancel_transfer', item_id=item.id) }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn">Cancel Pending Transfer</button>
+    </form>
+    {% else %}
+    <p class="transfer-note">The invitation can be used once within 24 hours. You can cancel it here before acceptance.</p>
+    {% endif %}
+    <form action="{{ url_for('create_transfer', item_id=item.id) }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary">{{ "Create New Transfer QR" if pending_transfer else "Create Transfer QR" }}</button>
+    </form>
+</section>
+
 <details class="delete-item">
     <summary class="btn btn-danger">
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">

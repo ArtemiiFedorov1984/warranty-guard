@@ -2,7 +2,7 @@
 
 Warranty Guard is a local, server-rendered Flask + SQLite web application for managing important purchases, warranty expiration dates, and supporting receipt documents.
 
-> **Scope Notice:** This Sprint 1 release is a local single-user prototype without user authentication. Do not deploy publicly or store sensitive personal documents.
+> **Scope Notice:** This university prototype supports separate accounts and purchase transfers. Use synthetic data for testing. Do not expose the development server publicly or store sensitive personal documents.
 
 ## Tech Stack
 - **Backend:** Python 3, Flask, Jinja2
@@ -58,7 +58,7 @@ Warranty Guard is a local, server-rendered Flask + SQLite web application for ma
 - **Secret key:** set `WARRANTY_GUARD_SECRET_KEY` to a long random value before starting the server. Never commit it. Without it, a random key is generated at startup (fine for local use; sessions reset on restart).
   - macOS / Linux: `export WARRANTY_GUARD_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"`
   - Windows (PowerShell): `$env:WARRANTY_GUARD_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"`
-- **Database migration:** on startup `init_db()` upgrades an existing Sprint 1 database in place (adds `purchases.user_id`, tracked with `PRAGMA user_version`). It only adds a column and an index; existing purchases and documents are kept and are not assigned to any account. Copy `instance/warranty_guard.sqlite3` first if you want a backup.
+- **Database migration:** on startup `init_db()` upgrades a Sprint 1 database in place by adding `purchases.user_id` and its index (version 1). It also creates the transfers table and pending invitation index if absent. This additive initialization keeps the existing schema version, purchase owners and document links. Legacy purchases remain unassigned.
 - **Tests** never use `instance/`: `conftest.py` points the database at a temporary file.
 
 ## Finding purchases on the Dashboard (SCRUM-46)
@@ -105,6 +105,58 @@ python -m pytest -q tests/test_purchase_search.py --tb=line -rfEs
 node --check static/js/purchase_search.js
 node --test tests/test_purchase_search.js
 ```
+
+## Transferring a purchase (SCRUM-23 and SCRUM-24)
+
+Install the dependencies in the project virtual environment with
+`python -m pip install -r requirements.txt`. Segno generates the QR locally.
+If Segno is missing, the page reports it and still displays the private link.
+
+1. **Sender.** Open Item Details and choose **Create Transfer QR**.
+   Share the code or link privately. Anyone with it can sign in to another
+   account and claim the purchase. The invitation is shown once, expires
+   after 24 hours and can be accepted only once.
+2. **Recipient.** Scan with the phone's camera or open the link, then sign
+   in to the intended account. Check the purchase and account, select the
+   confirmation box and choose **Accept Transfer**. Opening the link alone
+   never transfers ownership.
+3. **Before acceptance.** The sender can use **Cancel Pending Transfer** on
+   Item Details. **Create New Transfer QR** invalidates the previous link.
+4. **After acceptance.** The purchase and all attached documents become
+   available to the recipient. The sender loses access. Files stay in place.
+   Copies that someone already downloaded cannot be revoked.
+
+### Testing with a phone
+
+The default origin is `http://127.0.0.1:5000`. Both `localhost` and
+`127.0.0.1` refer to the device opening the link. A phone needs an address
+that reaches the computer running Flask. Set `WARRANTY_GUARD_TRANSFER_ORIGIN`
+to the trusted origin, including the port when needed, before starting Flask.
+Generate a fresh invitation after changing it.
+
+For a short test, use a disposable project copy with synthetic accounts and
+files on a trusted private network. Replace the example IP with the computer's
+LAN address. Bind only that interface, keep debug mode off and restrict
+firewall access to the test device. Stop the server after testing.
+
+```powershell
+$env:WARRANTY_GUARD_TRANSFER_ORIGIN = "http://192.168.1.20:5000"
+python -m flask --app app --no-debug run --host 192.168.1.20 --port 5000
+```
+
+Plain HTTP exposes credentials and links to network observers. Use HTTPS
+outside a controlled test. Invitation URLs may remain in browser history.
+Keep query strings out of proxy and server logs, including login return URLs.
+The application redacts these queries in Werkzeug access logs.
+
+Run the transfer and upload race tests from the repository root.
+
+```powershell
+python -m pytest -q tests/test_transfer.py -rs
+python -m pytest -q tests/test_document_ownership.py
+```
+
+Verify scanning on a real phone separately. Document storage risk R07 remains open.
 
 ## Receipt scanning on Add Item (SCRUM-37)
 

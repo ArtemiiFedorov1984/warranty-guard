@@ -26,6 +26,7 @@ Security notes:
 from __future__ import annotations
 
 import hmac
+import logging
 import os
 import re
 import secrets
@@ -90,6 +91,13 @@ ACCESS_POLICY: dict[str, tuple[tuple[str, str], ...]] = {
     "item_details": (("item_id", "purchase"),),
     "edit_item": (("item_id", "purchase"),),
     "delete_item": (("item_id", "purchase"),),
+    # SCRUM-23/24: only the owner issues/cancels; accepting uses a token in the
+    # query string / form (the recipient is not the owner yet), validated and
+    # authorised inside database.accept_transfer().
+    "create_transfer": (("item_id", "purchase"),),
+    "cancel_transfer": (("item_id", "purchase"),),
+    "transfer_offer": (),
+    "accept_transfer": (),
     "document_upload.upload_document": (("purchase_id", "purchase"),),
     "document_view.list_documents_for_item": (("purchase_id", "purchase"),),
     "document_view.view_document": (("doc_id", "document"),),
@@ -111,6 +119,15 @@ auth_bp = Blueprint("auth", __name__)
 
 # --- App wiring ------------------------------------------------------------
 
+def _redact_invitation_query(record: logging.LogRecord) -> bool:
+    """Keep transfer tokens and login return URLs out of Werkzeug access logs."""
+    message = record.getMessage()
+    redacted = re.sub(r"(/transfer/accept|/login)\?\S+", r"\1?[redacted]", message)
+    if redacted != message:
+        record.msg, record.args = redacted, ()
+    return True
+
+
 def configure_secret_key(app: Flask) -> None:
     """Load SECRET_KEY from the environment, never from committed files."""
     if not app.config.get("SECRET_KEY"):
@@ -129,6 +146,7 @@ def configure_secret_key(app: Flask) -> None:
 def init_app(app: Flask) -> None:
     """Configure secrets, template helpers, request guards and auth routes."""
     configure_secret_key(app)
+    logging.getLogger("werkzeug").addFilter(_redact_invitation_query)
     app.jinja_env.globals["csrf_token"] = get_csrf_token
     app.context_processor(lambda: {"current_user": current_user()})
     app.before_request(enforce_csrf)
@@ -234,7 +252,14 @@ def enforce_login_and_ownership():
 
 def prevent_caching_private_pages(response):
     """Private pages must not be served from the browser cache after logout."""
-    if request.endpoint not in PUBLIC_ENDPOINTS:
+    # Login pages and redirects can carry the invitation in the next parameter.
+    sensitive = request.endpoint in {
+        "create_transfer", "cancel_transfer", "transfer_offer", "accept_transfer",
+        "auth.login", "auth.login_submit",
+    }
+    if sensitive:
+        response.headers["Referrer-Policy"] = "no-referrer"
+    if sensitive or request.endpoint not in PUBLIC_ENDPOINTS:
         response.headers["Cache-Control"] = "no-store"
     return response
 
