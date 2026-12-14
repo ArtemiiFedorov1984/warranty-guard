@@ -1,5 +1,4 @@
 ﻿import math
-from collections import Counter
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -17,11 +16,17 @@ from database import (
 from warranty import (
     calculate_expiration_date,
     get_days_remaining,
-    get_warranty_coverage_percent,
     get_warranty_status,
     sort_by_warranty_priority,
 )
-from document_upload import document_upload_bp, format_size_limit, wants_json_response
+from document_upload import (
+    DocumentUploadError,
+    document_upload_bp,
+    format_size_limit,
+    save_uploaded_document,
+    wants_json_response,
+)
+from receipt_ocr import receipt_ocr_bp
 from document_view import document_view_bp, list_purchase_documents
 from auth import current_user_id, init_app as init_auth
 
@@ -32,6 +37,7 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["UPLOAD_FOLDER"] = str(ROOT / "uploads")
 app.register_blueprint(document_upload_bp)
 app.register_blueprint(document_view_bp)
+app.register_blueprint(receipt_ocr_bp)
 
 (ROOT / "instance").mkdir(exist_ok=True)
 (ROOT / "uploads").mkdir(exist_ok=True)
@@ -51,28 +57,21 @@ def health():
     return {"status": "ok"}, 200
 
 
-def add_warranty_details(item: dict, today: date) -> None:
-    """Prepare the same warranty values for the dashboard and item details."""
-    purchase_date = date.fromisoformat(item["purchase_date"])
-    expiration_date = calculate_expiration_date(purchase_date, item["warranty_months"])
-    item["expiration_date"] = expiration_date.isoformat()
-    item["status"] = get_warranty_status(expiration_date, today)
-    item["days_remaining"] = get_days_remaining(expiration_date, today)
-    item["coverage_percent"] = get_warranty_coverage_percent(
-        purchase_date, expiration_date, item["days_remaining"]
-    )
-
-
 @app.get("/")
 def dashboard():
     # Only the signed-in user's purchases; legacy (unowned) ones never match.
     purchases = list_purchases_for_user(current_user_id())
     today = date.today()
-    status_counts = Counter()
 
     for item in purchases:
-        add_warranty_details(item, today)
-        status_counts[item["status"]] += 1
+        expiration_date = calculate_expiration_date(
+            item["purchase_date"],
+            item["warranty_months"]
+        )
+
+        item["expiration_date"] = expiration_date.isoformat()
+        item["status"] = get_warranty_status(expiration_date, today)
+        item["days_remaining"] = get_days_remaining(expiration_date, today)
 
     # SCRUM-22: Expiring Soon first, then Active, then Expired; earliest
     # expiration date first within each group.
@@ -80,8 +79,7 @@ def dashboard():
 
     return render_template(
         "index.html",
-        purchases=purchases,
-        status_counts=status_counts,
+        purchases=purchases
     )
 
 
@@ -93,7 +91,15 @@ def render_item_details(item_id: int, upload_error: str | None = None, status: i
     if item is None:
         abort(404)
 
-    add_warranty_details(item, date.today())
+    expiration_date = calculate_expiration_date(
+        item["purchase_date"],
+        item["warranty_months"]
+    )
+
+    item["expiration_date"] = expiration_date.isoformat()
+    today = date.today()
+    item["status"] = get_warranty_status(expiration_date, today)
+    item["days_remaining"] = get_days_remaining(expiration_date, today)
     documents = list_purchase_documents(item_id)
 
     return render_template(
@@ -116,6 +122,9 @@ def handle_request_too_large(_exc):
     limit = app.config.get("MAX_CONTENT_LENGTH") or (5 * 1024 * 1024)
     size_label = format_size_limit(limit) if isinstance(limit, int) and limit > 0 else "5 MB"
     message = f"Document is too large. Maximum allowed file size is {size_label}."
+
+    if request.endpoint == "receipt_ocr.scan_receipt":
+        return jsonify({"error": message}), 413
 
     if request.endpoint == "document_upload.upload_document":
         purchase_id = (request.view_args or {}).get("purchase_id")
@@ -222,7 +231,20 @@ def save_item():
     if error is not None:
         return invalid_form(error)
 
-    new_id = create_purchase(data, user_id=current_user_id())
+    user_id = current_user_id()
+    new_id = create_purchase(data, user_id=user_id)
+
+    receipt_file = request.files.get("receipt_image")
+    attach_values = request.form.getlist("attach_receipt")
+    attach_receipt = ("1" in attach_values) if attach_values else True
+    if attach_receipt and receipt_file is not None and receipt_file.filename:
+        try:
+            save_uploaded_document(new_id, receipt_file)
+        except DocumentUploadError as exc:
+            delete_purchase_for_user(new_id, user_id)
+            return render_template(
+                "add_item.html", error=str(exc), form=request.form
+            ), exc.status_code
 
     return redirect(f"/items/{new_id}")
 

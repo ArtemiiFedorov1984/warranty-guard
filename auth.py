@@ -85,6 +85,7 @@ ACCESS_POLICY: dict[str, tuple[tuple[str, str], ...]] = {
     "dashboard": (),
     "add_item": (),
     "save_item": (),
+    "receipt_ocr.scan_receipt": (),
     "item_details": (("item_id", "purchase"),),
     "edit_item": (("item_id", "purchase"),),
     "delete_item": (("item_id", "purchase"),),

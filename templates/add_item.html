@@ -1,79 +1,115 @@
 {% extends "base.html" %}
 
-{% block title %}{{ "Edit Item" if edit_mode else "Add Item" }} - Warranty Guard{% endblock %}
+{% block title %}
+{{ "Edit Item" if edit_mode else "Add Item" }} - Warranty Guard
+{% endblock %}
 
 {% block content %}
 {% set values = form or {} %}
-{% set cancel_url = url_for('item_details', item_id=item_id) if edit_mode else url_for('dashboard') %}
-<section class="purchase-editor" aria-labelledby="editor-heading">
-    <h1 id="editor-heading">{{ "Edit Purchased Item" if edit_mode else "Add Purchased Item" }}</h1>
-    <p class="subtitle">Fields marked with <span class="required-mark">*</span> are required.</p>
 
-    {% if error %}
-    <div id="purchase-error" class="form-error" role="alert">{{ error }}</div>
+<section class="page-header">
+    <div>
+        <h1>{{ "Edit Purchased Item" if edit_mode else "Add Purchased Item" }}</h1>
+
+        <p class="subtitle">
+            {% if edit_mode %}
+                Update your purchase information.
+            {% else %}
+                Scan a purchase receipt to auto-fill details, or enter your purchase information manually.
+            {% endif %}
+        </p>
+    </div>
+</section>
+
+{% if error %}
+<div class="form-error" role="alert">
+    {{ error }}
+</div>
+{% endif %}
+
+<form action="{{ url_for('edit_item', item_id=item_id) if edit_mode else url_for('save_item') }}"
+      method="POST" enctype="multipart/form-data" class="purchase-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    {% if not edit_mode %}
+    <section class="receipt-scanner" aria-labelledby="receipt-scanner-heading">
+        <div class="receipt-scanner-header">
+            <h2 id="receipt-scanner-heading">Scan Purchase Receipt (Optional)</h2>
+            <p class="subtitle">
+                Upload or take a photo of your receipt to auto-fill fields below. You can review and edit everything before saving.
+            </p>
+        </div>
+
+        <div class="scan-controls">
+            <input type="file"
+                   id="receipt_image"
+                   name="receipt_image"
+                   accept="image/png,image/jpeg,image/webp"
+                   capture="environment">
+            <button type="button"
+                    id="scan-receipt-btn"
+                    class="btn btn-primary"
+                    data-scan-url="{{ url_for('receipt_ocr.scan_receipt') }}">
+                Scan Receipt &amp; Auto-Fill
+            </button>
+        </div>
+
+        <input type="hidden" name="attach_receipt" value="0">
+        <label class="attach-receipt-label" for="attach_receipt">
+            <input type="checkbox" id="attach_receipt" name="attach_receipt" value="1" checked>
+            <span>Attach this receipt image to the purchase when saving</span>
+        </label>
+
+        <div id="scan-status" class="scan-status" role="status" aria-live="polite" hidden></div>
+        <img id="receipt-preview" class="receipt-preview" alt="Selected receipt preview" hidden>
+    </section>
     {% endif %}
 
-    <form action="{{ url_for('edit_item', item_id=item_id) if edit_mode else url_for('save_item') }}"
-          method="POST" class="panel purchase-form" {% if error %}aria-describedby="purchase-error"{% endif %}>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="name">Product Name *</label>
+    <input type="text" id="name" name="name"
+           maxlength="100" required value="{{ values.get('name', '') }}">
 
-        <fieldset>
-            <legend>Product Details</legend>
-            <div class="field-grid">
-                <div class="field">
-                    <label for="name">Product Name <span class="required-mark" aria-hidden="true">*</span></label>
-                    <input type="text" id="name" name="name" maxlength="100" required
-                           value="{{ values.get('name', '') }}">
-                </div>
-                <div class="field">
-                    <label for="category">Category <span class="required-mark" aria-hidden="true">*</span></label>
-                    <select id="category" name="category" required>
-                        <option value="">Select category</option>
-                        {% for category in ("Electronics", "Home Appliances", "Computer Components", "Musical Instruments", "Other") %}
-                        <option value="{{ category }}"{% if values.get('category') == category %} selected{% endif %}>{{ category }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="field">
-                    <label for="brand">Brand</label>
-                    <input type="text" id="brand" name="brand" value="{{ values.get('brand', '') }}">
-                </div>
-                <div class="field">
-                    <label for="model">Model</label>
-                    <input type="text" id="model" name="model" value="{{ values.get('model', '') }}">
-                </div>
-            </div>
-        </fieldset>
+    <label for="category">Category *</label>
+    <select id="category" name="category" required>
+        <option value="">Select category</option>
+        <option value="Electronics" {{ 'selected' if values.get('category') == 'Electronics' }}>Electronics</option>
+        <option value="Home Appliances" {{ 'selected' if values.get('category') == 'Home Appliances' }}>Home Appliances</option>
+        <option value="Computer Components" {{ 'selected' if values.get('category') == 'Computer Components' }}>Computer Components</option>
+        <option value="Musical Instruments" {{ 'selected' if values.get('category') == 'Musical Instruments' }}>Musical Instruments</option>
+        <option value="Other" {{ 'selected' if values.get('category') == 'Other' }}>Other</option>
+    </select>
 
-        <fieldset>
-            <legend>Purchase and Warranty</legend>
-            <div class="field-grid">
-                <div class="field">
-                    <label for="purchase_date">Purchase Date <span class="required-mark" aria-hidden="true">*</span></label>
-                    <input type="date" id="purchase_date" name="purchase_date" required
-                           value="{{ values.get('purchase_date', '') }}">
-                </div>
-                <div class="field">
-                    <label for="warranty_months">Warranty Duration (months) <span class="required-mark" aria-hidden="true">*</span></label>
-                    <input type="number" id="warranty_months" name="warranty_months" min="1" step="1" required
-                           aria-describedby="warranty-help" value="{{ values.get('warranty_months', '') }}">
-                    <small id="warranty-help" class="field-help">For a two-year warranty, enter 24.</small>
-                </div>
-                <div class="field">
-                    <label for="retailer">Retailer</label>
-                    <input type="text" id="retailer" name="retailer" value="{{ values.get('retailer', '') }}">
-                </div>
-                <div class="field">
-                    <label for="price">Price</label>
-                    <input type="number" id="price" name="price" min="0" step="0.01" value="{{ values.get('price', '') }}">
-                </div>
-            </div>
-        </fieldset>
+    <label for="brand">Brand</label>
+    <input type="text" id="brand" name="brand" value="{{ values.get('brand', '') }}">
 
-        <div class="form-actions">
-            <a href="{{ cancel_url }}" class="btn">Cancel</a>
-            <button type="submit" class="btn btn-primary">{{ "Save Changes" if edit_mode else "Save Item" }}</button>
-        </div>
-    </form>
-</section>
+    <label for="model">Model</label>
+    <input type="text" id="model" name="model" value="{{ values.get('model', '') }}">
+
+    <label for="purchase_date">Purchase Date *</label>
+    <input type="date" id="purchase_date"
+           name="purchase_date" required value="{{ values.get('purchase_date', '') }}">
+
+    <label for="warranty_months">
+        Warranty Duration (months) *
+    </label>
+    <input type="number" id="warranty_months"
+           name="warranty_months" min="1" step="1" required value="{{ values.get('warranty_months', '') }}">
+
+    <label for="retailer">Retailer</label>
+    <input type="text" id="retailer" name="retailer" value="{{ values.get('retailer', '') }}">
+
+    <label for="price">Price</label>
+    <input type="number" id="price"
+           name="price" min="0" step="0.01" value="{{ values.get('price', '') }}">
+
+    <div class="form-actions">
+        <a href="{{ url_for('item_details', item_id=item_id) if edit_mode else url_for('dashboard') }}"
+            class="btn">Cancel</a>
+        <button type="submit" class="btn btn-primary">
+            {{ "Save Changes" if edit_mode else "Save Item" }}
+        </button>
+    </div>
+
+</form>
+
 {% endblock %}
