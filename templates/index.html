@@ -15,16 +15,30 @@
 
 {% include "_dashboard_summary.html" %}
 
+{% if total_purchases %}
+    {% include "_purchase_search.html" %}
+    {% if search.error %}
+    <div class="form-error" role="alert">{{ search.error }}</div>
+    {% else %}
+    <p class="result-count">Showing {{ purchases | length }} of {{ total_purchases }} {{ "purchase" if total_purchases == 1 else "purchases" }}</p>
+    {% endif %}
+{% endif %}
+
 {% if purchases %}
 <div class="purchase-list">
     {% for item in purchases %}
         {% include "_purchase_card.html" %}
     {% endfor %}
 </div>
-{% else %}
+{% elif not total_purchases %}
 <section class="empty-state dashboard-empty">
     <h2>No purchases yet</h2>
     <p>Add your first purchase to track its warranty dates and keep receipts and documents together.</p>
+</section>
+{% elif not search.error %}
+<section class="empty-state">
+    <h2>No purchases match your search or filters.</h2>
+    <a href="{{ url_for('dashboard') }}" class="btn">Show all purchases</a>
 </section>
 {% endif %}
 {% endblock %}

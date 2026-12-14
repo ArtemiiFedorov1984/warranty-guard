@@ -67,7 +67,7 @@
                     <label for="category">Category <span class="required-mark" aria-hidden="true">*</span></label>
                     <select id="category" name="category" required>
                         <option value="">Select category</option>
-                        {% for category in ("Electronics", "Home Appliances", "Computer Components", "Musical Instruments", "Other") %}
+                        {% for category in purchase_categories %}
                         <option value="{{ category }}"{% if values.get('category') == category %} selected{% endif %}>{{ category }}</option>
                         {% endfor %}
                     </select>

@@ -16,12 +16,13 @@ from database import (
     delete_purchase_for_user,
 )
 from warranty import (
+    STATUS_PRIORITY,
     calculate_expiration_date,
     get_days_remaining,
     get_warranty_coverage_percent,
     get_warranty_status,
-    sort_by_warranty_priority,
 )
+from purchase_search import MAX_QUERY_LENGTH, SORT_OPTIONS, PurchaseSearch
 from document_upload import (
     DEFAULT_UPLOAD_FOLDER,
     DocumentUploadError,
@@ -30,11 +31,12 @@ from document_upload import (
     store_document_file,
     wants_json_response,
 )
-from receipt_ocr import ReceiptOCRError, receipt_ocr_bp, validate_receipt_image
-from document_view import document_view_bp, list_purchase_documents
+from receipt_ocr import ALLOWED_CATEGORIES, ReceiptOCRError, receipt_ocr_bp, validate_receipt_image
+from document_view import display_date, document_view_bp, list_purchase_documents
 from auth import current_user_id, init_app as init_auth
 
 app = Flask(__name__)
+app.jinja_env.globals["purchase_categories"] = ALLOWED_CATEGORIES
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["UPLOAD_FOLDER"] = str(DEFAULT_UPLOAD_FOLDER)
 app.register_blueprint(document_upload_bp)
@@ -70,26 +72,52 @@ def add_warranty_details(item: dict, today: date) -> None:
     )
 
 
-@app.get("/")
-def dashboard():
-    # Only the signed-in user's purchases; legacy (unowned) ones never match.
+def dashboard_purchases(today: date) -> list[dict]:
+    """Scope the collection before computing any counts or search results."""
     purchases = list_purchases_for_user(current_user_id())
-    today = date.today()
-    status_counts = Counter()
-
     for item in purchases:
         add_warranty_details(item, today)
-        status_counts[item["status"]] += 1
+    return purchases
 
-    # SCRUM-22: Expiring Soon first, then Active, then Expired; earliest
-    # expiration date first within each group.
-    purchases = sort_by_warranty_priority(purchases, today)
 
+@app.get("/")
+def dashboard():
+    if request.args.get("clear") == "1":
+        keep = ("category", "status", "expires_from", "expires_to", "sort")
+        filters = {key: request.args[key] for key in keep if request.args.get(key)}
+        return redirect(url_for("dashboard", **filters))
+
+    search = PurchaseSearch.from_args(request.args, ALLOWED_CATEGORIES)
+    today = date.today()
+    purchases = dashboard_purchases(today)
     return render_template(
         "index.html",
-        purchases=purchases,
-        status_counts=status_counts,
+        purchases=search.results(purchases, today),
+        total_purchases=len(purchases),
+        status_counts=Counter(item["status"] for item in purchases),
+        search=search,
+        max_query_length=MAX_QUERY_LENGTH,
+        warranty_statuses=STATUS_PRIORITY,
+        sort_options=SORT_OPTIONS,
     )
+
+
+@app.get("/purchases/suggestions")
+def purchase_suggestions():
+    search = PurchaseSearch.from_args(request.args, ALLOWED_CATEGORIES)
+    if search.error or len(search.q.strip()) < 2:
+        return jsonify([])
+
+    today = date.today()
+    matches = search.results(dashboard_purchases(today), today, suggestions=True)
+    return jsonify([
+        {
+            "name": item["name"],
+            "purchased": display_date(item["purchase_date"]),
+            "url": url_for("item_details", item_id=item["id"]),
+        }
+        for item in matches[:5]
+    ])
 
 
 def render_item_details(item_id: int, upload_error: str | None = None, status: int = 200):
@@ -182,18 +210,10 @@ def validate_purchase_form(form):
     warranty_raw = form.get("warranty_months", "").strip()
     price_raw = form.get("price", "").strip()
 
-    allowed_categories = {
-        "Electronics",
-        "Home Appliances",
-        "Computer Components",
-        "Musical Instruments",
-        "Other",
-    }
-
     if not name or len(name) > 100:
         return None, "Invalid product name"
 
-    if category not in allowed_categories:
+    if category not in ALLOWED_CATEGORIES:
         return None, "Invalid category"
 
     try:

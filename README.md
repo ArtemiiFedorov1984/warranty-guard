@@ -61,6 +61,51 @@ Warranty Guard is a local, server-rendered Flask + SQLite web application for ma
 - **Database migration:** on startup `init_db()` upgrades an existing Sprint 1 database in place (adds `purchases.user_id`, tracked with `PRAGMA user_version`). It only adds a column and an index; existing purchases and documents are kept and are not assigned to any account. Copy `instance/warranty_guard.sqlite3` first if you want a backup.
 - **Tests** never use `instance/`: `conftest.py` points the database at a temporary file.
 
+## Finding purchases on the Dashboard (SCRUM-46)
+
+Search your own **product names, brands, models and retailers**. Press Enter or
+select **Search** for all results. The GET form also works without JavaScript.
+**Clear search** keeps the filters and sort order. **Reset All** restores the
+full collection and default order. Summary cards always cover your entire
+collection. The count below the controls shows how many purchases match.
+
+- Search accepts up to 100 characters. It ignores case and extra whitespace
+  and compares Unicode text without changing saved values or correcting your
+  query. A whole field ranks above a substring, which ranks above a typo.
+  For example, `Logitec` is already a substring of `Logitech`.
+- For queries with at least four letters, a single word can match a word in a
+  longer field. A phrase is compared with a complete field. Fuzzy comparisons
+  accept only letters and spaces, so numbers and mixed model codes need an
+  exact match or substring. Python's `SequenceMatcher` must score at least
+  0.88 for 4–5 characters, 0.83 for 6–7 and 0.875 for 8 or more. This allows
+  an extra or missing letter in short words such as `Sonny` for `Sony`, while
+  substitutions and adjacent swaps need longer words. At most one such edit
+  is allowed. Search runs in memory over the signed-in user's purchases.
+- Combine category, warranty status and either or both **expiration** dates.
+  All conditions must match, including the boundary dates. Expiring Soon
+  includes today through day 30. Earlier dates are Expired and later dates
+  are Active. Correct invalid or reversed dates before applying the filters.
+- **Warranty Priority** orders each relevance tier by Expiring Soon, Active,
+  then Expired, with the earliest expiration first in each group. An empty
+  query uses this warranty order alone. Sorting by product name, purchase date
+  or warranty expiration in either direction overrides relevance across all
+  matches. Equal keys keep the newest purchase ID first.
+- With JavaScript, typing at least two characters and pausing for 300 ms shows
+  up to five suggestions using the current filters and relevance order, even
+  when the results have a different sort order. Click, tap or focus a link
+  with Tab or the arrow keys and press Enter to open Item Details. Escape
+  closes the suggestions.
+
+Run the focused checks from the repository root with the virtual environment active.
+The Node.js tests simulate browser behavior. Check layout, focus and touch
+interaction separately on desktop and mobile.
+
+```powershell
+python -m pytest -q tests/test_purchase_search.py --tb=line -rfEs
+node --check static/js/purchase_search.js
+node --test tests/test_purchase_search.js
+```
+
 ## Receipt scanning on Add Item (SCRUM-37)
 
 Scanning runs locally on the Flask server. Install the Python packages from
