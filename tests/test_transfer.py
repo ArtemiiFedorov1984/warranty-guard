@@ -240,7 +240,14 @@ def test_concurrent_acceptance_succeeds_once(env):
 
 def test_transfer_removed_when_purchase_deleted(env):
     issue(env)
-    env["alice"].post(f"/items/{env['item']}/delete", data={"csrf_token": TOKEN, "confirm_delete": "yes"})
+    moved = env["alice"].post(f"/items/{env['item']}/delete", data={"csrf_token": TOKEN, "confirm_delete": "yes"})
+    assert moved.status_code == 303
+    with closing(database.get_connection()) as c:
+        assert c.execute("SELECT status FROM transfers").fetchone()[0] == "cancelled"
+    removed = env["alice"].post(f"/recycle-bin/{env['item']}/delete", data={
+        "csrf_token": TOKEN, "confirm_permanent_delete": "yes",
+    })
+    assert removed.status_code == 303
     with closing(database.get_connection()) as c:
         assert c.execute("SELECT COUNT(*) FROM transfers").fetchone()[0] == 0
 
@@ -253,7 +260,8 @@ def test_existing_database_upgrades_repeatedly_without_data_loss(tmp_path, monke
     schema = database.SCHEMA_PATH.read_text(encoding="utf-8").split("-- Ownership transfers")[0]
     with closing(database.get_connection()) as c:
         c.executescript(schema)
-        database.migrate(c)
+        database._migrate_to_v1(c)
+        c.execute("PRAGMA user_version = 1")
         assert database.get_schema_version(c) == 1
         assert not c.execute("SELECT 1 FROM sqlite_master WHERE name='transfers'").fetchone()
 
@@ -262,14 +270,15 @@ def test_existing_database_upgrades_repeatedly_without_data_loss(tmp_path, monke
     database.create_purchase({**SAMPLE, "name": "Unassigned"})
     database.create_document({"purchase_id": item, "original_filename": "receipt.pdf",
                               "stored_filename": "old.pdf", "mime_type": "application/pdf"})
-    before = database.list_purchases(), database.list_documents(item)
+    expected = [dict(row, deleted_at=None) for row in database.list_purchases()]
+    documents = database.list_documents(item)
     database.init_db()
     token = database.create_transfer(item, owner)
     database.init_db()
     assert database.get_transfer_offer(token)["purchase_id"] == item
-    assert (database.list_purchases(), database.list_documents(item)) == before
+    assert (database.list_purchases(), database.list_documents(item)) == (expected, documents)
     with closing(database.get_connection()) as c:
-        assert database.get_schema_version(c) == 1
+        assert database.get_schema_version(c) == 2
         assert c.execute("PRAGMA foreign_key_check").fetchall() == []
         assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert any(row["name"] == "idx_transfers_one_pending" and row["unique"] and row["partial"]
@@ -472,7 +481,9 @@ def test_delete_and_accept_serialize_without_dangling_documents(env):
         assert deletion.result(timeout=10) == (404 if accepted else 303)
     assert bool(database.get_purchase_for_user(env["item"], recipient)) == accepted
     assert bool(database.get_document_for_user(env["doc"], recipient)) == accepted
-    assert (env["uploads"] / "a.pdf").exists() == accepted
+    assert bool(database.get_deleted_purchase_for_user(env["item"], sender)) == (not accepted)
+    assert database.get_document(env["doc"])["purchase_id"] == env["item"]
+    assert (env["uploads"] / "a.pdf").read_bytes() == b"%PDF-1.4 synthetic"
     assert database.get_transfer_offer(token) is None
     with closing(database.get_connection()) as c:
         assert c.execute("PRAGMA foreign_key_check").fetchall() == []

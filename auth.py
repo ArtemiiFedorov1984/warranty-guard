@@ -80,7 +80,7 @@ PUBLIC_ENDPOINTS = frozenset({
 })
 
 # Every private endpoint must be listed here with the URL arguments that
-# identify owned records: (argument name, "purchase" | "document").
+# identify owned records: (argument name, "purchase" | "deleted_purchase" | "document").
 # New routes (e.g. SCRUM-17 edit/delete) must be added, otherwise they 404.
 ACCESS_POLICY: dict[str, tuple[tuple[str, str], ...]] = {
     "dashboard": (),
@@ -91,6 +91,9 @@ ACCESS_POLICY: dict[str, tuple[tuple[str, str], ...]] = {
     "item_details": (("item_id", "purchase"),),
     "edit_item": (("item_id", "purchase"),),
     "delete_item": (("item_id", "purchase"),),
+    "recycle_bin": (),
+    "restore_item": (("item_id", "deleted_purchase"),),
+    "permanently_delete_item": (("item_id", "deleted_purchase"),),
     # SCRUM-23/24: only the owner issues/cancels; accepting uses a token in the
     # query string / form (the recipient is not the owner yet), validated and
     # authorised inside database.accept_transfer().
@@ -105,6 +108,7 @@ ACCESS_POLICY: dict[str, tuple[tuple[str, str], ...]] = {
 
 _OWNERSHIP_CHECKS = {
     "purchase": lambda record_id, user_id: database.get_purchase_for_user(record_id, user_id),
+    "deleted_purchase": lambda record_id, user_id: database.get_deleted_purchase_for_user(record_id, user_id),
     "document": lambda record_id, user_id: database.get_document_for_user(record_id, user_id),
 }
 

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Recycle Bin - Warranty Guard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Recycle Bin</h1>
+        <p class="subtitle">Purchases and their documents stay here until you restore or permanently delete them.</p>
+    </div>
+    <a class="btn" href="{{ url_for('dashboard') }}">Back to My Purchases</a>
+</div>
+
+{% if purchases %}
+<div class="purchase-list">
+    {% for item in purchases %}
+    <article class="panel bin-item" aria-labelledby="purchase-{{ item.id }}">
+        <div class="purchase-info">
+            <h2 id="purchase-{{ item.id }}">{{ item.name }}</h2>
+            <p class="meta">
+                <span>{{ item.category }}</span>
+                <span>Purchased <time datetime="{{ item.purchase_date }}">{{ item.purchase_date | display_date }}</time></span>
+                <span>{{ item.document_count }} {{ "document" if item.document_count == 1 else "documents" }}</span>
+            </p>
+            <p class="meta">
+                <span>Deleted <time datetime="{{ item.deleted_at | replace(' ', 'T') }}Z">{{ item.deleted_at | display_date(include_time=true) }} UTC</time></span>
+            </p>
+        </div>
+        <form action="{{ url_for('restore_item', item_id=item.id) }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary" aria-label="Restore {{ item.name }}">Restore</button>
+        </form>
+        <details class="delete-item">
+            <summary class="btn btn-danger" aria-label="Delete Permanently — {{ item.name }}">Delete Permanently</summary>
+            <form action="{{ url_for('permanently_delete_item', item_id=item.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p id="warning-{{ item.id }}">
+                    <strong>{{ item.name }}</strong> and all associated documents will be permanently deleted.
+                    They cannot be recovered.
+                </p>
+                <label class="delete-confirm-label">
+                    <input type="checkbox" name="confirm_permanent_delete" value="yes" required
+                           aria-describedby="warning-{{ item.id }}">
+                    <span>I confirm permanent deletion of this purchase and its documents.</span>
+                </label>
+                <button type="submit" class="btn btn-danger">Delete Permanently</button>
+            </form>
+        </details>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<section class="empty-state">
+    <h2>Your recycle bin is empty.</h2>
+    <p>Purchases you move to the Recycle Bin will appear here.</p>
+</section>
+{% endif %}
+{% endblock %}

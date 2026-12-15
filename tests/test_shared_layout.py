@@ -157,7 +157,7 @@ def test_details_hierarchy_links_and_explicit_deletion(client, item_path):
     html = main_content(client.get(item_path))
     order = [
         "Back to Purchases", "Camera &amp; Lens", "Electronics", "Edit Item",
-        "Warranty Overview", "Purchase Information", "Documents", "Delete Item",
+        "Warranty Overview", "Purchase Information", "Documents", "Move to Recycle Bin",
     ]
     positions = [html.index(text) for text in order]
     assert positions == sorted(positions)

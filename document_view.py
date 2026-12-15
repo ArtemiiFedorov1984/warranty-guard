@@ -56,6 +56,13 @@ def _resolve_upload_folder(upload_folder: str | Path | None = None) -> Path:
     return ROOT / "uploads"
 
 
+def _require_active_purchase(purchase_id: int) -> None:
+    """The standalone blueprint has no session guard to exclude bin entries."""
+    purchase = database.get_purchase(purchase_id)
+    if purchase is None or purchase["deleted_at"] is not None:
+        raise DocumentNotFoundError("Purchase not found.")
+
+
 def list_purchase_documents(purchase_id: int, *, user_id: int | None = None) -> list[dict]:
     """Return attached document metadata for a purchase, or raise 404 if unknown."""
     if user_id is not None:
@@ -63,8 +70,7 @@ def list_purchase_documents(purchase_id: int, *, user_id: int | None = None) -> 
         if documents is None:
             raise DocumentNotFoundError("Purchase not found.")
         return documents
-    if database.get_purchase(purchase_id) is None:
-        raise DocumentNotFoundError("Purchase not found.")
+    _require_active_purchase(purchase_id)
     return database.list_documents(purchase_id)
 
 
@@ -79,6 +85,8 @@ def resolve_document_file(
            if user_id is not None else database.get_document(doc_id))
     if doc is None:
         raise DocumentNotFoundError("Document not found.")
+    if user_id is None:
+        _require_active_purchase(doc["purchase_id"])
 
     upload_dir = _resolve_upload_folder(upload_folder).resolve()
     stored_filename = doc["stored_filename"]

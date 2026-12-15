@@ -67,13 +67,14 @@ def init_db() -> None:
 #
 #   version 0: Sprint 1 schema (purchases, documents)
 #   version 1: purchases.user_id (nullable owner) + index
+#   version 2: purchases.deleted_at (UTC timestamp, NULL while active)
 #
 # Ownership contract: purchases.user_id references users.id. Existing
 # (legacy) purchases keep user_id = NULL and are NOT assigned to any account;
 # how they may be claimed is a Product Owner decision. Documents have no owner
 # column: a document belongs to the owner of its purchase.
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _column_names(connection: sqlite3.Connection, table: str) -> set[str]:
@@ -91,7 +92,12 @@ def _migrate_to_v1(connection: sqlite3.Connection) -> None:
     )
 
 
-MIGRATIONS = {1: _migrate_to_v1}
+def _migrate_to_v2(connection: sqlite3.Connection) -> None:
+    if "deleted_at" not in _column_names(connection, "purchases"):
+        connection.execute("ALTER TABLE purchases ADD COLUMN deleted_at TEXT")
+
+
+MIGRATIONS = {1: _migrate_to_v1, 2: _migrate_to_v2}
 
 
 def get_schema_version(connection: sqlite3.Connection) -> int:
@@ -171,7 +177,7 @@ def list_purchases() -> list[dict]:
 
 
 def get_purchase(item_id: int) -> dict | None:
-    """Return one purchase regardless of owner. Internal use only: routes must
+    """Return one purchase regardless of owner or state. Internal use only: routes must
     use get_purchase_for_user()."""
     return _fetch_one("SELECT * FROM purchases WHERE id = ?", (item_id,))
 
@@ -185,22 +191,32 @@ def _valid_user_id(user_id) -> bool:
 
 
 def list_purchases_for_user(user_id: int) -> list[dict]:
-    """Return the purchases owned by user_id, newest first."""
+    """Return active purchases owned by user_id, newest first."""
     if not _valid_user_id(user_id):
         return []
     return _fetch_all(
-        "SELECT * FROM purchases WHERE user_id = ? ORDER BY id DESC", (user_id,)
+        "SELECT * FROM purchases WHERE user_id = ? AND deleted_at IS NULL ORDER BY id DESC",
+        (user_id,),
     )
 
 
 def get_purchase_for_user(purchase_id: int, user_id: int) -> dict | None:
-    """Return the purchase only if user_id owns it, else None."""
+    """Return the active purchase only if user_id owns it, else None."""
     if not _valid_user_id(user_id):
         return None
     return _fetch_one(
-        "SELECT * FROM purchases WHERE id = ? AND user_id = ?",
+        "SELECT * FROM purchases WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
         (purchase_id, user_id),
     )
+
+
+def _owns_active_purchase(connection, purchase_id: int, user_id: int) -> bool:
+    """Recheck eligibility under the caller's write lock."""
+    return connection.execute(
+        "SELECT 1 FROM purchases WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+        (purchase_id, user_id),
+    ).fetchone() is not None
+
 
 def update_purchase_for_user(
     purchase_id: int,
@@ -235,60 +251,100 @@ def update_purchase_for_user(
                     price = :price
                 WHERE id = :purchase_id
                   AND user_id = :user_id
+                  AND deleted_at IS NULL
                 """,
                 values,
             )
 
         return cursor.rowcount == 1
 
-def delete_purchase_for_user(
-    purchase_id: int,
-    user_id: int,
-) -> list[str] | None:
-    """Delete an owned purchase and return its stored document filenames."""
+
+# --- Recycle Bin (SCRUM-45) ------------------------------------------------
+
+def list_deleted_purchases_for_user(user_id: int) -> list[dict]:
+    if not _valid_user_id(user_id):
+        return []
+    return _fetch_all(
+        """
+        SELECT p.id, p.name, p.category, p.purchase_date, p.deleted_at,
+               COUNT(d.id) AS document_count
+        FROM purchases AS p LEFT JOIN documents AS d ON d.purchase_id = p.id
+        WHERE p.user_id = ? AND p.deleted_at IS NOT NULL
+        GROUP BY p.id
+        ORDER BY p.deleted_at DESC, p.id DESC
+        """,
+        (user_id,),
+    )
+
+
+def get_deleted_purchase_for_user(purchase_id: int, user_id: int) -> dict | None:
     if not _valid_user_id(user_id):
         return None
+    return _fetch_one(
+        "SELECT * FROM purchases WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL",
+        (purchase_id, user_id),
+    )
 
-    with closing(get_connection()) as connection:
-        with connection:
-            connection.execute("BEGIN IMMEDIATE")
 
-            purchase = connection.execute(
-                """
-                SELECT id FROM purchases
-                WHERE id = ? AND user_id = ?
-                """,
-                (purchase_id, user_id),
-            ).fetchone()
+def _cancel_pending_transfers(connection, purchase_id: int) -> None:
+    connection.execute(
+        "UPDATE transfers SET status = 'cancelled' WHERE purchase_id = ? AND status = 'pending'",
+        (purchase_id,),
+    )
 
-            if purchase is None:
-                return None
 
-            documents = connection.execute(
-                """
-                SELECT stored_filename FROM documents
-                WHERE purchase_id = ?
-                """,
-                (purchase_id,),
-            ).fetchall()
+def move_purchase_to_bin(purchase_id: int, user_id: int) -> bool:
+    """The conditional write and invitation cancellation commit together."""
+    if not _valid_user_id(user_id):
+        return False
+    with closing(get_connection()) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        moved = connection.execute(
+            "UPDATE purchases SET deleted_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+            (purchase_id, user_id),
+        )
+        if moved.rowcount != 1:
+            return False
+        _cancel_pending_transfers(connection, purchase_id)
+    return True
 
-            connection.execute(
-                """
-                DELETE FROM purchases
-                WHERE id = ? AND user_id = ?
-                """,
-                (purchase_id, user_id),
-            )
 
-            filenames = [
-                document["stored_filename"]
-                for document in documents
-            ]
+def restore_purchase_for_user(purchase_id: int, user_id: int) -> bool:
+    if not _valid_user_id(user_id):
+        return False
+    with closing(get_connection()) as connection, connection:
+        restored = connection.execute(
+            "UPDATE purchases SET deleted_at = NULL "
+            "WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL",
+            (purchase_id, user_id),
+        )
+    return restored.rowcount == 1
 
-        return filenames
+
+def delete_purchase_for_user(purchase_id: int, user_id: int) -> list[str] | None:
+    """Permanently delete a bin entry. Release filenames only after commit."""
+    if not _valid_user_id(user_id):
+        return None
+    with closing(get_connection()) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        documents = connection.execute(
+            """SELECT d.stored_filename FROM documents AS d
+               JOIN purchases AS p ON p.id = d.purchase_id
+               WHERE p.id = ? AND p.user_id = ? AND p.deleted_at IS NOT NULL""",
+            (purchase_id, user_id),
+        ).fetchall()
+        deleted = connection.execute(
+            "DELETE FROM purchases WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL",
+            (purchase_id, user_id),
+        )
+        if deleted.rowcount != 1:
+            return None
+    return [row["stored_filename"] for row in documents]
+
 
 def get_document_for_user(doc_id: int, user_id: int) -> dict | None:
-    """Return document metadata only if its purchase is owned by user_id."""
+    """Return metadata only for an active purchase owned by user_id."""
     if not _valid_user_id(user_id):
         return None
     return _fetch_one(
@@ -296,6 +352,7 @@ def get_document_for_user(doc_id: int, user_id: int) -> dict | None:
         SELECT documents.* FROM documents
         JOIN purchases ON purchases.id = documents.purchase_id
         WHERE documents.id = ? AND purchases.user_id = ?
+          AND purchases.deleted_at IS NULL
         """,
         (doc_id, user_id),
     )
@@ -317,15 +374,12 @@ def create_document(data: dict) -> int:
 
 
 def create_document_for_user(purchase_id: int, user_id: int, metadata: dict) -> dict | None:
-    """Recheck ownership under the write lock after the file has been saved."""
+    """Recheck owner and active state under the write lock after saving the file."""
     if not _valid_user_id(user_id):
         return None
     with closing(get_connection()) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
-        owned = connection.execute(
-            "SELECT 1 FROM purchases WHERE id = ? AND user_id = ?", (purchase_id, user_id)
-        ).fetchone()
-        if owned is None:
+        if not _owns_active_purchase(connection, purchase_id, user_id):
             return None
         doc_id = connection.execute(
             INSERT_DOCUMENT, {**metadata, "purchase_id": purchase_id}
@@ -348,7 +402,8 @@ def list_documents_for_user(purchase_id: int, user_id: int) -> list[dict] | None
     rows = _fetch_all(
         """SELECT documents.* FROM purchases
            LEFT JOIN documents ON documents.purchase_id = purchases.id
-           WHERE purchases.id = ? AND purchases.user_id = ? ORDER BY documents.id""",
+           WHERE purchases.id = ? AND purchases.user_id = ? AND purchases.deleted_at IS NULL
+           ORDER BY documents.id""",
         (purchase_id, user_id),
     )
     if not rows:
@@ -423,18 +478,10 @@ def create_transfer(purchase_id: int, user_id: int, now: datetime | None = None)
     with closing(get_connection()) as connection:
         with connection:
             connection.execute("BEGIN IMMEDIATE")
-            owned = connection.execute(
-                "SELECT 1 FROM purchases WHERE id = ? AND user_id = ?",
-                (purchase_id, user_id),
-            ).fetchone()
-            if owned is None:
+            if not _owns_active_purchase(connection, purchase_id, user_id):
                 return None
             now = now or _utc_now()
-            connection.execute(
-                "UPDATE transfers SET status = 'cancelled' "
-                "WHERE purchase_id = ? AND status = 'pending'",
-                (purchase_id,),
-            )
+            _cancel_pending_transfers(connection, purchase_id)
             connection.execute(
                 "INSERT INTO transfers "
                 "(purchase_id, from_user_id, token_hash, created_at, expires_at) "
@@ -453,7 +500,7 @@ def get_pending_transfer_for_user(purchase_id: int, user_id: int,
     return _fetch_one(
         "SELECT transfers.* FROM transfers JOIN purchases ON purchases.id = transfers.purchase_id "
         "WHERE purchase_id = ? AND from_user_id = ? AND purchases.user_id = from_user_id "
-        "AND status = 'pending' AND expires_at > ?",
+        "AND purchases.deleted_at IS NULL AND status = 'pending' AND expires_at > ?",
         (purchase_id, user_id, _ts(now or _utc_now())),
     )
 
@@ -467,7 +514,7 @@ def cancel_transfer_for_user(purchase_id: int, user_id: int) -> bool:
             "UPDATE transfers SET status = 'cancelled' "
             "WHERE purchase_id = ? AND from_user_id = ? AND status = 'pending' "
             "AND EXISTS (SELECT 1 FROM purchases WHERE id = transfers.purchase_id "
-            "AND user_id = transfers.from_user_id)",
+            "AND user_id = transfers.from_user_id AND deleted_at IS NULL)",
             (purchase_id, user_id),
         )
     return cursor.rowcount > 0
@@ -487,6 +534,7 @@ def _find_transfer(connection, token: str, now: datetime) -> dict | None:
         WHERE transfers.token_hash = ? AND transfers.status = 'pending'
           AND transfers.expires_at > ?
           AND purchases.user_id = transfers.from_user_id
+          AND purchases.deleted_at IS NULL
         """,
         (hash_transfer_token(token), _ts(now)),
     ).fetchone()
@@ -523,7 +571,7 @@ def accept_transfer(token: str, user_id: int, now: datetime | None = None) -> st
                 connection.rollback()
                 return "self"
             moved = connection.execute(
-                "UPDATE purchases SET user_id = ? WHERE id = ? AND user_id = ?",
+                "UPDATE purchases SET user_id = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
                 (user_id, transfer["purchase_id"], transfer["from_user_id"]),
             ).rowcount
             used = connection.execute(

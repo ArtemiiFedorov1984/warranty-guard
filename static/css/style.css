@@ -189,8 +189,8 @@ a:hover {
     border-bottom: 2px solid transparent;
 }
 
-.nav-purchases {
-    margin-inline-end: auto;
+.main-nav:has(.nav-purchases) {
+    justify-content: flex-start;
 }
 
 .nav-link:hover,
@@ -1028,6 +1028,29 @@ a:hover {
     margin: var(--space-1) 0 0;
 }
 
+/* Recycle Bin */
+.bin-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.bin-item .purchase-info {
+    flex: 1 1 22rem;
+}
+
+.bin-item .delete-item {
+    min-width: 0;
+    max-width: 100%;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.bin-item .delete-item[open] {
+    flex-basis: 100%;
+}
+
 /* Purchase documents */
 .documents-items {
     list-style: none;
@@ -1300,11 +1323,8 @@ a:hover {
     }
 
     .main-nav:has(.nav-purchases) {
-        flex-basis: auto;
-    }
-
-    .nav-purchases {
-        margin-inline: auto;
+        justify-content: center;
+        gap: var(--space-6);
     }
 
     .footer-inner {

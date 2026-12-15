@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from flask import Flask, jsonify, render_template, request, redirect, url_for, abort
+from flask import Flask, jsonify, render_template, request, redirect, url_for, abort, flash
 from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 from database import (
     init_db,
@@ -15,6 +15,9 @@ from database import (
     get_purchase_for_user,
     list_purchases_for_user,
     update_purchase_for_user,
+    move_purchase_to_bin,
+    list_deleted_purchases_for_user,
+    restore_purchase_for_user,
     delete_purchase_for_user,
     create_transfer as create_transfer_record,
     get_pending_transfer_for_user,
@@ -337,38 +340,85 @@ def edit_item(item_id):
         item_id=item_id,
     )
 
+
+# --- Recycle Bin (SCRUM-45) ------------------------------------------------
+
+def _recycle_bin_error(item_id):
+    app.logger.exception("Failed to change recycle bin state for purchase %s", item_id)
+    return render_template(
+        "form_error.html",
+        message="Could not update the purchase. Please reload the page and try again.",
+    ), 503
+
+
 @app.post("/items/<int:item_id>/delete")
 def delete_item(item_id):
-    if request.form.get("confirm_delete") != "yes":
+    if request.form.getlist("confirm_delete") != ["yes"]:
         return render_template(
             "form_error.html",
-            message="Purchase deletion must be confirmed.",
+            message="Confirm that you want to move this purchase to the Recycle Bin.",
         ), 400
 
-    filenames = delete_purchase_for_user(
-        item_id,
-        current_user_id(),
+    try:
+        moved = move_purchase_to_bin(item_id, current_user_id())
+    except sqlite3.Error:
+        return _recycle_bin_error(item_id)
+    if not moved:
+        abort(404)
+    flash("Purchase moved to the Recycle Bin. You can restore it with its documents.", "success")
+    return redirect(url_for("dashboard"), code=303)
+
+
+@app.get("/recycle-bin")
+def recycle_bin():
+    return render_template(
+        "recycle_bin.html", purchases=list_deleted_purchases_for_user(current_user_id())
     )
 
+
+@app.post("/recycle-bin/<int:item_id>/restore")
+def restore_item(item_id):
+    try:
+        restored = restore_purchase_for_user(item_id, current_user_id())
+    except sqlite3.Error:
+        return _recycle_bin_error(item_id)
+    if not restored:
+        abort(404)
+    flash("Purchase and its documents restored to My Purchases.", "success")
+    return redirect(url_for("recycle_bin"), code=303)
+
+
+def _remove_document_file(filename: str) -> None:
+    """Only remove a direct child of the configured storage directory."""
+    if (not isinstance(filename, str) or not filename or filename.endswith((".", " "))
+            or any(char in filename for char in "/\\:") or Path(filename).name != filename):
+        raise ValueError("Unsafe document filename")
+    upload_dir = Path(app.config["UPLOAD_FOLDER"]).resolve()
+    file_path = upload_dir / filename
+    if file_path.is_symlink() or file_path.resolve().parts != file_path.parts:
+        raise ValueError("Unsafe document path")
+    file_path.unlink(missing_ok=True)
+
+
+@app.post("/recycle-bin/<int:item_id>/delete")
+def permanently_delete_item(item_id):
+    if request.form.getlist("confirm_permanent_delete") != ["yes"]:
+        return render_template(
+            "form_error.html", message="Permanent deletion must be confirmed."
+        ), 400
+
+    try:
+        filenames = delete_purchase_for_user(item_id, current_user_id())
+    except sqlite3.Error:
+        return _recycle_bin_error(item_id)
     if filenames is None:
         abort(404)
 
-    upload_dir = Path(app.config["UPLOAD_FOLDER"]).resolve()
+    # SQLite has committed. Log failures and still try every other file.
     cleanup_failed = False
-
     for filename in filenames:
         try:
-            file_path = upload_dir / filename
-
-            if (
-                Path(filename).name != filename
-                or file_path.is_symlink()
-                or file_path.resolve().parent != upload_dir
-            ):
-                raise ValueError("Unsafe document path")
-
-            file_path.unlink(missing_ok=True)
-
+            _remove_document_file(filename)
         except (OSError, ValueError, RuntimeError):
             cleanup_failed = True
             app.logger.exception(
@@ -385,7 +435,9 @@ def delete_item(item_id):
             ),
         ), 500
 
-    return redirect(url_for("dashboard"), code=303)
+    flash("Purchase permanently deleted.", "success")
+    return redirect(url_for("recycle_bin"), code=303)
+
 
 # --- Ownership transfer (SCRUM-23 issue, SCRUM-24 accept) ------------------
 

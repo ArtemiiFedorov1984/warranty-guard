@@ -120,7 +120,9 @@ def test_fresh_database_has_owner_column_and_version(tmp_path, use_db):
     assert owner["type"] == "INTEGER"
     assert owner["notnull"] == 0  # legacy rows may stay unowned
     assert "idx_purchases_user_id" in indexes(path, "purchases")
-    assert schema_version(path) == database.SCHEMA_VERSION == 1
+    assert schema_version(path) == database.SCHEMA_VERSION == 2
+    deleted = columns(path, "purchases")["deleted_at"]
+    assert deleted["type"] == "TEXT" and deleted["notnull"] == 0
     assert rows(path, "users") == []
 
 
@@ -151,9 +153,10 @@ def test_sprint1_database_upgrades_without_data_loss(sprint1_db, use_db):
     for before, after in zip(purchases_before, purchases_after):
         assert {key: after[key] for key in before} == before  # every old value kept
         assert after["user_id"] is None  # not assigned to anyone
+        assert after["deleted_at"] is None
     assert rows(sprint1_db, "documents") == documents_before
     assert rows(sprint1_db, "users") == []
-    assert schema_version(sprint1_db) == 1
+    assert schema_version(sprint1_db) == 2
 
 
 def test_upgraded_database_passes_integrity_checks(sprint1_db, use_db):
@@ -178,7 +181,7 @@ def test_migrating_a_copy_leaves_the_original_untouched(sprint1_db, tmp_path, us
 
     use_db(copy)
 
-    assert schema_version(copy) == 1
+    assert schema_version(copy) == 2
     assert schema_version(sprint1_db) == 0
     assert "user_id" not in columns(sprint1_db, "purchases")
     assert len(rows(copy, "purchases")) == 2
@@ -194,7 +197,7 @@ def test_init_db_is_repeatable(sprint1_db, use_db):
 
     assert rows(sprint1_db, "purchases") == first
     assert list(columns(sprint1_db, "purchases")).count("user_id") == 1
-    assert schema_version(sprint1_db) == 1
+    assert schema_version(sprint1_db) == 2
 
 
 def test_migration_tolerates_existing_owner_column(sprint1_db, use_db):
@@ -205,7 +208,7 @@ def test_migration_tolerates_existing_owner_column(sprint1_db, use_db):
 
     use_db(sprint1_db)
 
-    assert schema_version(sprint1_db) == 1
+    assert schema_version(sprint1_db) == 2
     assert "idx_purchases_user_id" in indexes(sprint1_db, "purchases")
 
 
