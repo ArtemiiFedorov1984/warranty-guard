@@ -58,16 +58,16 @@ Warranty Guard is a local, server-rendered Flask + SQLite web application for ma
 - **Secret key:** set `WARRANTY_GUARD_SECRET_KEY` to a long random value before starting the server. Never commit it. Without it, a random key is generated at startup (fine for local use; sessions reset on restart).
   - macOS / Linux: `export WARRANTY_GUARD_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"`
   - Windows (PowerShell): `$env:WARRANTY_GUARD_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"`
-- **Database migration:** on startup `init_db()` upgrades a Sprint 1 database in place by adding `purchases.user_id` and its index (version 1). It also creates the transfers table and pending invitation index if absent. This additive initialization keeps the existing schema version, purchase owners and document links. Legacy purchases remain unassigned.
-- **Tests** never use `instance/`: `conftest.py` points the database at a temporary file.
+- **Database migration** runs on startup. `init_db()` creates the transfers table and pending invitation index if absent. Version 1 adds `purchases.user_id` and its index. Version 2 adds the nullable UTC timestamp `purchases.deleted_at`. Existing purchases start with a null timestamp and keep their owners, document links and invitations. Legacy purchases remain unassigned. Subsequent starts preserve the Recycle Bin.
+- **Tests** use temporary database and upload paths set by `conftest.py` before the app loads.
 
 ## Finding purchases on the Dashboard (SCRUM-46)
 
 Search your own **product names, brands, models and retailers**. Press Enter or
 select **Search** for all results. The GET form also works without JavaScript.
 **Clear search** keeps the filters and sort order. **Reset All** restores the
-full collection and default order. Summary cards always cover your entire
-collection. The count below the controls shows how many purchases match.
+full collection and default order. Summary cards count all your purchases
+outside the Recycle Bin. The count below the controls shows how many match.
 
 - Search accepts up to 100 characters. It ignores case and extra whitespace
   and compares Unicode text without changing saved values or correcting your
@@ -258,7 +258,7 @@ the optimized image to confirm the actual browser upload. Flask runs without Nod
 - **Team Blueprint & Contracts:** See `Technical Architecture/Warranty_Guard_Team_Blueprint_EN.pdf` and `Tasks/Warranty_Guard_12_Task_Developer_Handbook.pdf` in the team delivery pack.
 - **Git & PR Rules:** See [`docs/TEAM_WORKFLOW.md`](docs/TEAM_WORKFLOW.md). Never commit `.venv/`, `instance/`, `uploads/`, `*.sqlite3`, `*.db`, or secrets.
 
-## Purchase Editing and Deletion Policy
+## Editing and recovering purchases (SCRUM-45)
 
 ### Editing Purchases
 
@@ -268,25 +268,54 @@ the optimized image to confirm the actual browser upload. Flask runs without Nod
   when relevant purchase information changes.
 - Associated documents remain unchanged when a purchase is edited.
 
-### Deleting Purchases
+### Move to the Recycle Bin
 
-- Users can only delete purchases that belong to their accounts.
-- Explicit confirmation is required before deletion.
-- Deleting a purchase permanently removes its database record
-  and all associated document records.
-- Associated physical files are also removed from the upload directory.
-- Missing physical files do not prevent purchase deletion.
-- Other purchases and their documents remain unaffected.
-- Edit and delete requests are protected by access control
-  and CSRF validation.
+Open **Item Details**, expand **Move to Recycle Bin**, check the confirmation
+box and submit. The purchase disappears from My Purchases, warranty counts,
+search, suggestions and filters. A pending transfer invitation is cancelled
+in the same transaction. Old links and QR codes stop working.
 
-### Known Limitations
+Open **Recycle Bin** in the navigation bar to see your deleted purchases,
+most recently deleted first. Each entry shows the deletion time in UTC and
+the number of attached document records. There is **no automatic deletion**
+or fixed retention period. Only the current owner can move, restore or
+permanently delete a purchase. Each action requires a signed-in session
+and a CSRF-protected POST.
 
-- Deleted purchases and documents cannot currently be restored.
-- If physical file removal fails, the purchase and its document
-  records remain deleted. The application reports the error
-  and logs the cleanup failure.
-- Automatic recovery and file cleanup retries are not currently
-  supported.
-- A recycle bin and document recovery may be introduced
-  in a future version.
+### Restore a purchase
+
+Choose **Restore**, then **Back to My Purchases**. The app clears the deletion
+timestamp. The purchase ID, purchase details, warranty period, document IDs,
+filenames and stored files stay in place throughout. Warranty time keeps
+running while the purchase is in the bin. Editing, document access and
+transfers become available again. Create a new invitation to transfer the
+purchase. Restoration cannot recreate a file already missing from storage.
+
+### Delete permanently
+
+In **Recycle Bin**, expand **Delete Permanently** for one purchase, read the
+warning, check the confirmation box and submit. **The purchase and its
+documents cannot be recovered through the app after this step.**
+
+1. SQLite deletes the purchase and cascades the deletion to its document
+   and transfer records. If the transaction fails, it rolls back and file
+   cleanup does not start. Reload the bin to check the entry before retrying.
+2. After commit, the app removes only the stored filenames recorded for
+   that purchase. It checks paths inside the configured upload directory
+   and rejects symbolic links. A missing file does not block deletion.
+3. If a path is unsafe or a file cannot be removed, the app logs the error,
+   tries the remaining files and reports a cleanup failure (HTTP 500).
+   The database records stay deleted. A failed cleanup or process crash can
+   leave unreferenced files. There is no automatic retry. SQLite and the
+   filesystem cannot commit together. **Storage risk R07 remains open.**
+
+### Recycle Bin checks
+
+Run these from the repository root with the project environment active.
+The second command covers the related migration, cleanup, authorization,
+layout, upload and ownership transfer scenarios.
+
+```powershell
+python -m pytest -q tests/test_recycle_bin.py --tb=line -rfEs
+python -m pytest -q tests/test_edit_delete_purchases.py tests/test_migration.py tests/test_document_ownership.py tests/test_transfer.py tests/test_shared_layout.py tests/test_access_control.py tests/test_dashboard.py tests/test_purchase_search.py --tb=line -rfEs
+```

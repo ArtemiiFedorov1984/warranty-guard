@@ -279,6 +279,20 @@ def test_edit_preserves_associated_documents(env):
 # --- Delete Purchase ---
 
 
+def permanently_delete(env):
+    item_id = env["item_id"]
+    moved = env["client"].post(
+        f"/items/{item_id}/delete",
+        data={"csrf_token": TOKEN, "confirm_delete": "yes"},
+    )
+    assert moved.status_code == 303
+    assert database.get_deleted_purchase_for_user(item_id, env["user_id"])
+    return env["client"].post(
+        f"/recycle-bin/{item_id}/delete",
+        data={"csrf_token": TOKEN, "confirm_permanent_delete": "yes"},
+    )
+
+
 def test_delete_purchase_without_documents(env):
     client = env["client"]
     item_id = env["item_id"]
@@ -294,11 +308,19 @@ def test_delete_purchase_without_documents(env):
     assert response.status_code == 303
     assert response.headers["Location"] == "/"
 
-    assert database.get_purchase(item_id) is None
+    assert database.get_purchase(item_id)["deleted_at"] is not None
     assert client.get(f"/items/{item_id}").status_code == 404
 
     dashboard = client.get("/")
     assert b"Test Laptop" not in dashboard.data
+    assert b"Purchase moved to the Recycle Bin" in dashboard.data
+    assert b"Test Laptop" in client.get("/recycle-bin").data
+    removed = client.post(
+        f"/recycle-bin/{item_id}/delete",
+        data={"csrf_token": TOKEN, "confirm_permanent_delete": "yes"},
+    )
+    assert removed.status_code == 303
+    assert database.get_purchase(item_id) is None
 
 
 @pytest.mark.parametrize("confirmation", [None, "", "no"])
@@ -315,7 +337,7 @@ def test_delete_requires_confirmation(env, confirmation):
 
     assert response.status_code == 400
 
-    assert database.get_purchase(env["item_id"]) is not None
+    assert database.get_purchase(env["item_id"])["deleted_at"] is None
 
 
 def test_get_request_cannot_delete_purchase(env):
@@ -324,7 +346,7 @@ def test_get_request_cannot_delete_purchase(env):
     )
 
     assert response.status_code == 405
-    assert database.get_purchase(env["item_id"]) is not None
+    assert database.get_purchase(env["item_id"])["deleted_at"] is None
 
 
 def test_delete_nonexistent_purchase_returns_404(env):
@@ -337,7 +359,7 @@ def test_delete_nonexistent_purchase_returns_404(env):
     )
 
     assert response.status_code == 404
-    assert database.get_purchase(env["item_id"]) is not None
+    assert database.get_purchase(env["item_id"])["deleted_at"] is None
 
 
 def test_delete_removes_only_associated_documents(env):
@@ -367,14 +389,7 @@ def test_delete_removes_only_associated_documents(env):
         env, other_id, "control.pdf"
     )
 
-    response = client.post(
-        f"/items/{item_id}/delete",
-        data={
-            "csrf_token": TOKEN,
-            "confirm_delete": "yes",
-        },
-    )
-
+    response = permanently_delete(env)
     assert response.status_code == 303
 
     assert database.get_purchase(item_id) is None
@@ -409,14 +424,7 @@ def test_delete_purchase_with_missing_document_file(env):
 
     file_path.unlink()
 
-    response = env["client"].post(
-        f"/items/{item_id}/delete",
-        data={
-            "csrf_token": TOKEN,
-            "confirm_delete": "yes",
-        },
-    )
-
+    response = permanently_delete(env)
     assert response.status_code == 303
 
     assert database.get_purchase(item_id) is None
@@ -499,12 +507,13 @@ def test_edit_and_delete_require_valid_csrf(env, action, token):
 # --- File Cleanup Edge Cases ---
 
 
-def test_delete_handles_file_cleanup_failure(env, monkeypatch):
+def test_delete_handles_file_cleanup_failure(env, monkeypatch, caplog):
     item_id = env["item_id"]
 
     document, file_path = upload_test_document(
         env, item_id, "protected.pdf"
     )
+    second, second_path = upload_test_document(env, item_id, "other.pdf")
 
     original_unlink = Path.unlink
 
@@ -516,19 +525,15 @@ def test_delete_handles_file_cleanup_failure(env, monkeypatch):
 
     monkeypatch.setattr(Path, "unlink", failing_unlink)
 
-    response = env["client"].post(
-        f"/items/{item_id}/delete",
-        data={
-            "csrf_token": TOKEN,
-            "confirm_delete": "yes",
-        },
-    )
-
+    response = permanently_delete(env)
     assert response.status_code == 500
 
     assert database.get_purchase(item_id) is None
     assert database.get_document(document["id"]) is None
     assert file_path.is_file()
+    assert database.get_document(second["id"]) is None
+    assert not second_path.exists()
+    assert f"Failed to remove document for purchase {item_id}" in caplog.text
 
     assert b"some document files could not be removed" in response.data
 
@@ -554,14 +559,7 @@ def test_delete_rejects_unsafe_document_path(env):
                 ("../protected.txt", document["id"]),
             )
 
-    response = env["client"].post(
-        f"/items/{item_id}/delete",
-        data={
-            "csrf_token": TOKEN,
-            "confirm_delete": "yes",
-        },
-    )
-
+    response = permanently_delete(env)
     assert response.status_code == 500
 
     assert outside_file.is_file()
@@ -580,9 +578,10 @@ def test_item_details_displays_delete_form(env):
 
     body = response.get_data(as_text=True)
 
-    assert "Delete Item" in body
-    assert "Permanently Delete Item" in body
-    assert "This action cannot be undone." in body
+    assert "Move to Recycle Bin" in body
+    assert "You can restore" in body and "and its documents" in body
+    assert "cancels any pending transfer invitation" in body
+    assert "Permanently Delete Item" not in body
 
     assert f'action="/items/{item_id}/delete"' in body
 

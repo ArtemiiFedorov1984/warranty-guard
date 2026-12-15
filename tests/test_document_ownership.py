@@ -10,7 +10,7 @@ from app import app
 from conftest import TEST_CSRF_TOKEN
 
 
-@pytest.mark.parametrize("change", ["transfer", "delete"])
+@pytest.mark.parametrize("change", ["transfer", "move_to_bin", "delete"])
 def test_upload_rechecks_owner_after_file_write(tmp_path, monkeypatch, login, change):
     monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "race.sqlite3")
     uploads = tmp_path / "uploads"
@@ -33,8 +33,10 @@ def test_upload_rechecks_owner_after_file_write(tmp_path, monkeypatch, login, ch
 
     def save_and_change_owner(file, output):
         save(file, output)
-        if change == "delete":
-            assert database.delete_purchase_for_user(item_id, owner) == []
+        if change in ("move_to_bin", "delete"):
+            assert database.move_purchase_to_bin(item_id, owner)
+            if change == "delete":
+                assert database.delete_purchase_for_user(item_id, owner) == []
         else:
             assert database.accept_transfer(token, other) == "ok"
 
@@ -46,5 +48,6 @@ def test_upload_rechecks_owner_after_file_write(tmp_path, monkeypatch, login, ch
     assert response.status_code == 404
     assert database.get_purchase_for_user(item_id, owner) is None
     assert bool(database.get_purchase_for_user(item_id, other)) == (change == "transfer")
+    assert bool(database.get_deleted_purchase_for_user(item_id, owner)) == (change == "move_to_bin")
     assert database.list_documents(item_id) == []
     assert list(uploads.iterdir()) == []

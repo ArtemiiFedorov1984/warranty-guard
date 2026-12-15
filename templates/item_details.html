@@ -110,19 +110,19 @@
             <path d="M3 5h14M7 5V2h6v3M5 5l1 13h8l1-13M8.5 8v7m3-7v7"
                   stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        Delete Item
+        Move to Recycle Bin
     </summary>
     <form action="{{ url_for('delete_item', item_id=item.id) }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <p id="delete-warning">
-            This will permanently delete <strong>{{ item.name }}</strong> and all associated documents.
-            This action cannot be undone.
+            You can restore <strong>{{ item.name }}</strong> and its documents from the Recycle Bin.
+            Moving it there cancels any pending transfer invitation.
         </p>
         <label class="delete-confirm-label">
             <input type="checkbox" name="confirm_delete" value="yes" required aria-describedby="delete-warning">
-            <span>I understand and confirm the permanent deletion.</span>
+            <span>Move this purchase and its documents to the Recycle Bin.</span>
         </label>
-        <button type="submit" class="btn btn-danger">Permanently Delete Item</button>
+        <button type="submit" class="btn btn-danger">Move to Recycle Bin</button>
     </form>
 </details>
 {% endblock %}

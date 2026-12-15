@@ -19,6 +19,8 @@
                 {% if current_user %}
                 <a href="{{ url_for('dashboard') }}" class="nav-link nav-purchases"
                    {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>My Purchases</a>
+                <a href="{{ url_for('recycle_bin') }}" class="nav-link"
+                   {% if request.endpoint == 'recycle_bin' %}aria-current="page"{% endif %}>Recycle Bin</a>
                 {% else %}
                 <a href="{{ url_for('auth.login') }}" class="nav-link"
                    {% if request.endpoint in ('auth.login', 'auth.login_submit') %}aria-current="page"{% endif %}>Log In</a>
