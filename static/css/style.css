@@ -1067,7 +1067,7 @@ a:hover {
 }
 
 .document-row {
-    justify-content: space-between;
+    flex-wrap: wrap;
     padding-block: var(--space-3);
 }
 
@@ -1076,6 +1076,7 @@ a:hover {
 }
 
 .document-info {
+    flex: 1 1 17rem;
     min-width: 0;
     max-width: 100%;
     overflow-wrap: anywhere;
@@ -1088,6 +1089,80 @@ a:hover {
 
 .document-name {
     font-weight: 600;
+}
+
+.document-type {
+    display: inline-block;
+    padding: 0 var(--space-2);
+    margin-right: var(--space-1);
+    border-radius: var(--radius-sm);
+    color: var(--primary-hover);
+    background: var(--primary-soft);
+    font-weight: 600;
+}
+
+.document-change {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.document-change summary {
+    list-style: none;
+}
+
+.document-change .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+}
+
+.document-change[open] summary span:first-child,
+.document-change:not([open]) summary span:nth-child(2) {
+    display: none;
+}
+
+.document-change[open],
+.document-controls .field-help {
+    flex-basis: 100%;
+}
+
+.document-change form {
+    margin-top: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+}
+
+.document-change p {
+    margin-top: 0;
+}
+
+.document-controls,
+.upload-controls.document-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    max-width: 100%;
+}
+
+.document-controls .document-label,
+.document-controls input[type="file"] {
+    flex: 1 1 16rem;
+}
+
+.document-stem {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.document-stem bdi {
+    max-width: 40%;
+    flex: none;
 }
 
 .document-actions {
@@ -1243,10 +1318,14 @@ a:hover {
         gap: var(--space-3);
     }
 
+    .document-info,
+    .document-controls .field,
+    .document-controls .btn {
+        flex-basis: 100%;
+    }
+
     .document-row {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--space-1);
+        gap: var(--space-2);
     }
 }
 

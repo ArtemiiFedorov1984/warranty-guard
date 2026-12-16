@@ -19,6 +19,9 @@ from database import (
     list_deleted_purchases_for_user,
     restore_purchase_for_user,
     delete_purchase_for_user,
+    update_document_for_user,
+    delete_document_for_user,
+    document_file_is_referenced,
     create_transfer as create_transfer_record,
     get_pending_transfer_for_user,
     cancel_transfer_for_user,
@@ -33,16 +36,18 @@ from warranty import (
     get_warranty_status,
 )
 from purchase_search import MAX_QUERY_LENGTH, SORT_OPTIONS, PurchaseSearch
+from document_metadata import DocumentMetadataError
 from document_upload import (
     DEFAULT_UPLOAD_FOLDER,
     DocumentUploadError,
     document_upload_bp,
     format_size_limit,
     store_document_file,
+    submitted_document_type,
     wants_json_response,
 )
 from receipt_ocr import ALLOWED_CATEGORIES, ReceiptOCRError, receipt_ocr_bp, validate_receipt_image
-from document_view import DocumentNotFoundError, display_date, document_view_bp, list_purchase_documents
+from document_view import DocumentNotFoundError, display_date, document_listing, document_view_bp
 from auth import current_user_id, init_app as init_auth
 
 app = Flask(__name__)
@@ -143,14 +148,14 @@ def render_item_details(item_id: int, upload_error: str | None = None, status: i
 
     add_warranty_details(item, date.today())
     try:
-        documents = list_purchase_documents(item_id, user_id=current_user_id())
+        listing = document_listing(item_id)
     except DocumentNotFoundError:
         abort(404)
 
     return render_template(
         "item_details.html",
         item=item,
-        documents=documents,
+        **listing,
         pending_transfer=get_pending_transfer_for_user(item_id, current_user_id()),
         upload_error=upload_error,
     ), status
@@ -286,9 +291,11 @@ def save_item():
     attach = wants_receipt()
     receipt = request.files.get("receipt_image") if attach else None
     try:
+        document_type = submitted_document_type("Receipt")
         if receipt:
             validate_receipt_image(receipt)
             with store_document_file(receipt) as metadata:
+                metadata["document_type"] = document_type
                 new_id = create_purchase(data, user_id=user_id, receipt=metadata)
         elif attach and request.form.get("receipt_retry") == "1":
             return invalid_form("The receipt is missing. Select it again or turn off attachment.")
@@ -397,6 +404,8 @@ def _remove_document_file(filename: str) -> None:
     file_path = upload_dir / filename
     if file_path.is_symlink() or file_path.resolve().parts != file_path.parts:
         raise ValueError("Unsafe document path")
+    if document_file_is_referenced(filename):
+        raise ValueError("Document file is still referenced")
     file_path.unlink(missing_ok=True)
 
 
@@ -419,7 +428,7 @@ def permanently_delete_item(item_id):
     for filename in filenames:
         try:
             _remove_document_file(filename)
-        except (OSError, ValueError, RuntimeError):
+        except (OSError, ValueError, RuntimeError, sqlite3.Error):
             cleanup_failed = True
             app.logger.exception(
                 "Failed to remove document for purchase %s",
@@ -437,6 +446,62 @@ def permanently_delete_item(item_id):
 
     flash("Purchase permanently deleted.", "success")
     return redirect(url_for("recycle_bin"), code=303)
+
+
+# --- Document management (SCRUM-47) ---------------------------------------
+
+def _document_error(message: str, status: int):
+    if wants_json_response():
+        return jsonify(error=message), status
+    return render_template("form_error.html", message=message), status
+
+
+def _document_success(purchase_id: int, message: str):
+    if wants_json_response():
+        return jsonify(message=message)
+    flash(message, "success")
+    return redirect(url_for("item_details", item_id=purchase_id, _anchor="documents-heading"), code=303)
+
+
+@app.post("/items/<int:purchase_id>/documents/<int:doc_id>/edit")
+def edit_document(purchase_id: int, doc_id: int):
+    names = request.form.getlist("display_stem")
+    types = request.form.getlist("document_type")
+    if len(names) != 1 or len(types) != 1:
+        return _document_error("Enter one document name and choose one type.", 400)
+    try:
+        updated = update_document_for_user(purchase_id, doc_id, current_user_id(), names[0], types[0])
+    except DocumentMetadataError as exc:
+        return _document_error(str(exc), 400)
+    except sqlite3.Error:
+        app.logger.error("Failed to update document %s", doc_id)
+        return _document_error("Could not update the document. Please try again.", 503)
+    if not updated:
+        abort(404)
+    return _document_success(purchase_id, "Document updated.")
+
+
+@app.post("/items/<int:purchase_id>/documents/<int:doc_id>/delete")
+def delete_document(purchase_id: int, doc_id: int):
+    confirmation = "confirm_document_delete"
+    if (request.form.getlist(confirmation) != ["yes"]
+            or confirmation in request.args or confirmation in request.files):
+        return _document_error("Confirm permanent deletion of this document.", 400)
+    try:
+        filename = delete_document_for_user(purchase_id, doc_id, current_user_id())
+    except sqlite3.Error:
+        app.logger.error("Failed to delete document %s", doc_id)
+        return _document_error("Could not delete the document. Please try again.", 503)
+    if filename is None:
+        abort(404)
+    try:
+        _remove_document_file(filename)
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        app.logger.error("File cleanup failed for document %s (%s)", doc_id, type(exc).__name__)
+        return _document_error(
+            "The document was removed from the list, but its file could not be removed.", 500
+        )
+    return _document_success(purchase_id, "Document permanently deleted.")
 
 
 # --- Ownership transfer (SCRUM-23 issue, SCRUM-24 accept) ------------------

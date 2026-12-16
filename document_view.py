@@ -13,10 +13,12 @@ from flask import Blueprint, current_app, jsonify, render_template, request, sen
 
 import database
 from auth import current_user_id
+from document_metadata import DOCUMENT_TYPES, MAX_STEM_LENGTH, document_name_parts
 
 ROOT = Path(__file__).resolve().parent
 
 document_view_bp = Blueprint("document_view", __name__, template_folder="templates")
+document_view_bp.add_app_template_filter(document_name_parts)
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -74,6 +76,29 @@ def list_purchase_documents(purchase_id: int, *, user_id: int | None = None) -> 
     return database.list_documents(purchase_id)
 
 
+DOCUMENT_SORT_KEYS = {
+    "name": lambda doc: (doc["display_name"] or doc["original_filename"]).casefold(),
+    "type": lambda doc: doc["document_type"].casefold(),
+    "date": lambda doc: doc["uploaded_at"],  # SQLite UTC: YYYY-MM-DD HH:MM:SS
+}
+
+
+def document_listing(purchase_id: int) -> dict:
+    """Share order and form options between Item Details, the fragment and JSON."""
+    docs = list_purchase_documents(purchase_id, user_id=current_user_id())
+    keys = request.args.getlist("sort")
+    directions = request.args.getlist("direction") or ["asc"]
+    sort, direction = "", "asc"
+    if len(keys) == 1 and keys[0] in DOCUMENT_SORT_KEYS and directions in (["asc"], ["desc"]):
+        sort, direction = keys[0], directions[0]
+        # Stable sorting preserves the query's ascending document ID for ties.
+        docs.sort(key=DOCUMENT_SORT_KEYS[sort], reverse=direction == "desc")
+    return {
+        "documents": docs, "document_sort": sort, "document_direction": direction,
+        "document_types": DOCUMENT_TYPES, "max_stem_length": MAX_STEM_LENGTH,
+    }
+
+
 def resolve_document_file(
     doc_id: int,
     upload_folder: str | Path | None = None,
@@ -102,13 +127,13 @@ def resolve_document_file(
 def list_documents_for_item(purchase_id: int):
     """List documents attached to a purchase as JSON or an HTML fragment."""
     try:
-        docs = list_purchase_documents(purchase_id, user_id=current_user_id())
+        listing = document_listing(purchase_id)
     except DocumentNotFoundError as exc:
         return jsonify({"error": str(exc)}), exc.status_code
 
     if request.args.get("format") == "html":
-        return render_template("_documents_list.html", documents=docs, purchase_id=purchase_id)
-    return jsonify({"purchase_id": purchase_id, "documents": docs}), 200
+        return render_template("_documents_list.html", purchase_id=purchase_id, **listing)
+    return jsonify({"purchase_id": purchase_id, "documents": listing["documents"]}), 200
 
 
 @document_view_bp.get("/documents/<int:doc_id>")

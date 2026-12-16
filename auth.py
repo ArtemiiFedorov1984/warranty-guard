@@ -104,6 +104,8 @@ ACCESS_POLICY: dict[str, tuple[tuple[str, str], ...]] = {
     "document_upload.upload_document": (("purchase_id", "purchase"),),
     "document_view.list_documents_for_item": (("purchase_id", "purchase"),),
     "document_view.view_document": (("doc_id", "document"),),
+    "edit_document": (("purchase_id", "purchase"), ("doc_id", "document")),
+    "delete_document": (("purchase_id", "purchase"), ("doc_id", "document")),
 }
 
 _OWNERSHIP_CHECKS = {
@@ -249,8 +251,12 @@ def enforce_login_and_ownership():
         abort(404)  # undeclared URL argument: fail closed
 
     for argument, kind in rules:
-        if _OWNERSHIP_CHECKS[kind](view_args[argument], user_id) is None:
+        record = _OWNERSHIP_CHECKS[kind](view_args[argument], user_id)
+        if record is None:
             abort(404)  # foreign, legacy or missing: indistinguishable
+        if (kind == "document" and "purchase_id" in view_args
+                and record["purchase_id"] != view_args["purchase_id"]):
+            abort(404)
     return None
 
 

@@ -17,6 +17,8 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from document_metadata import validate_document_type, validated_display_name
+
 ROOT = Path(__file__).resolve().parent
 SCHEMA_PATH = ROOT / "schema.sql"
 DATABASE_PATH = ROOT / "instance" / "warranty_guard.sqlite3"
@@ -36,6 +38,7 @@ DOCUMENT_FIELDS = (
     "original_filename",
     "stored_filename",
     "mime_type",
+    "document_type",
 )
 USER_FIELDS = ("email", "password_hash")
 
@@ -68,13 +71,14 @@ def init_db() -> None:
 #   version 0: Sprint 1 schema (purchases, documents)
 #   version 1: purchases.user_id (nullable owner) + index
 #   version 2: purchases.deleted_at (UTC timestamp, NULL while active)
+#   version 3: documents.document_type and optional display_name
 #
 # Ownership contract: purchases.user_id references users.id. Existing
 # (legacy) purchases keep user_id = NULL and are NOT assigned to any account;
 # how they may be claimed is a Product Owner decision. Documents have no owner
 # column: a document belongs to the owner of its purchase.
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def _column_names(connection: sqlite3.Connection, table: str) -> set[str]:
@@ -97,7 +101,15 @@ def _migrate_to_v2(connection: sqlite3.Connection) -> None:
         connection.execute("ALTER TABLE purchases ADD COLUMN deleted_at TEXT")
 
 
-MIGRATIONS = {1: _migrate_to_v1, 2: _migrate_to_v2}
+def _migrate_to_v3(connection: sqlite3.Connection) -> None:
+    columns = _column_names(connection, "documents")
+    if "document_type" not in columns:
+        connection.execute("ALTER TABLE documents ADD COLUMN document_type TEXT NOT NULL DEFAULT 'Other'")
+    if "display_name" not in columns:
+        connection.execute("ALTER TABLE documents ADD COLUMN display_name TEXT")
+
+
+MIGRATIONS = {1: _migrate_to_v1, 2: _migrate_to_v2, 3: _migrate_to_v3}
 
 
 def get_schema_version(connection: sqlite3.Connection) -> int:
@@ -166,7 +178,9 @@ def create_purchase(
             values,
         ).lastrowid
         if receipt is not None:
-            connection.execute(INSERT_DOCUMENT, {**receipt, "purchase_id": purchase_id})
+            connection.execute(INSERT_DOCUMENT, {
+                **_document_values(receipt, default_type="Receipt"), "purchase_id": purchase_id,
+            })
     return purchase_id
 
 
@@ -362,15 +376,20 @@ def get_document_for_user(doc_id: int, user_id: int) -> dict | None:
 
 INSERT_DOCUMENT = """
     INSERT INTO documents
-        (purchase_id, original_filename, stored_filename, mime_type)
+        (purchase_id, original_filename, stored_filename, mime_type, document_type)
     VALUES
-        (:purchase_id, :original_filename, :stored_filename, :mime_type)
+        (:purchase_id, :original_filename, :stored_filename, :mime_type, :document_type)
 """
+
+
+def _document_values(data: dict, default_type: str = "Other") -> dict:
+    document_type = validate_document_type(data.get("document_type", default_type))
+    return {**data, "document_type": document_type}
 
 
 def create_document(data: dict) -> int:
     """Insert document metadata and return its new id."""
-    return _insert(INSERT_DOCUMENT, DOCUMENT_FIELDS, data)
+    return _insert(INSERT_DOCUMENT, DOCUMENT_FIELDS, _document_values(data))
 
 
 def create_document_for_user(purchase_id: int, user_id: int, metadata: dict) -> dict | None:
@@ -382,7 +401,7 @@ def create_document_for_user(purchase_id: int, user_id: int, metadata: dict) -> 
         if not _owns_active_purchase(connection, purchase_id, user_id):
             return None
         doc_id = connection.execute(
-            INSERT_DOCUMENT, {**metadata, "purchase_id": purchase_id}
+            INSERT_DOCUMENT, {**_document_values(metadata), "purchase_id": purchase_id}
         ).lastrowid
         return dict(connection.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone())
 
@@ -414,6 +433,54 @@ def list_documents_for_user(purchase_id: int, user_id: int) -> list[dict] | None
 def get_document(doc_id: int) -> dict | None:
     """Return one document's metadata, or None if it does not exist."""
     return _fetch_one("SELECT * FROM documents WHERE id = ?", (doc_id,))
+
+
+def _owned_document(connection, purchase_id: int, doc_id: int, user_id: int):
+    """Read the exact pair under the caller's write lock, even after a stale POST."""
+    if not _valid_user_id(user_id):
+        return None
+    return connection.execute(
+        """SELECT d.* FROM documents AS d JOIN purchases AS p ON p.id = d.purchase_id
+           WHERE d.id = ? AND p.id = ? AND p.user_id = ? AND p.deleted_at IS NULL""",
+        (doc_id, purchase_id, user_id),
+    ).fetchone()
+
+
+def update_document_for_user(purchase_id: int, doc_id: int, user_id: int,
+                             stem: str, document_type: str) -> bool:
+    with closing(get_connection()) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        document = _owned_document(connection, purchase_id, doc_id, user_id)
+        if document is None:
+            return False
+        label = validated_display_name(document, stem)
+        updated = connection.execute(
+            "UPDATE documents SET display_name = ?, document_type = ? WHERE id = ? AND purchase_id = ?",
+            (label, validate_document_type(document_type), doc_id, purchase_id),
+        )
+    return updated.rowcount == 1
+
+
+def delete_document_for_user(purchase_id: int, doc_id: int, user_id: int) -> str | None:
+    """Release the trusted storage reference only after the deletion commits."""
+    with closing(get_connection()) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        document = _owned_document(connection, purchase_id, doc_id, user_id)
+        if document is None:
+            return None
+        deleted = connection.execute(
+            "DELETE FROM documents WHERE id = ? AND purchase_id = ?", (doc_id, purchase_id)
+        )
+        if deleted.rowcount != 1:
+            return None
+    return document["stored_filename"]
+
+
+def document_file_is_referenced(filename: str) -> bool:
+    # UNIQUE is case-sensitive, while Windows storage can alias ASCII filenames.
+    return _fetch_one(
+        "SELECT 1 FROM documents WHERE stored_filename = ? COLLATE NOCASE LIMIT 1", (filename,)
+    ) is not None
 
 
 # --- Users (SCRUM-13) -----------------------------------------------------

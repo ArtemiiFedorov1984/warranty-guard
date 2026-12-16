@@ -1,0 +1,10 @@
+{% macro type_field(field_id, selected) %}
+<div class="field">
+    <label for="{{ field_id }}">Document type</label>
+    <select id="{{ field_id }}" name="document_type" required>
+        {% for label in document_types %}
+        <option value="{{ label }}"{% if label == selected %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endmacro %}
