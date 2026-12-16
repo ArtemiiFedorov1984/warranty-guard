@@ -1,15 +1,17 @@
+{% from "_document_type.html" import type_field with context %}
 <form action="{{ url_for('document_upload.upload_document', purchase_id=item.id) }}"
       method="post" enctype="multipart/form-data" class="upload-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="document">Attach a receipt or warranty document</label>
+    <label for="document">Attach a document</label>
     <p class="field-help" id="document-help">PDF, PNG, JPG, JPEG or WEBP up to 5 MB.</p>
     {% if upload_error %}
     <div class="form-error" role="alert" id="upload-error">{{ upload_error }}</div>
     {% endif %}
-    <div class="upload-controls">
+    <div class="upload-controls document-controls">
         <input type="file" id="document" name="document" accept=".pdf,.png,.jpg,.jpeg,.webp" required
                aria-describedby="document-help{% if upload_error %} upload-error{% endif %}"
                {% if upload_error %}aria-invalid="true"{% endif %}>
+        {{ type_field('upload-document-type', 'Other') }}
         <button type="submit" class="btn btn-primary">Upload Document</button>
     </div>
 </form>

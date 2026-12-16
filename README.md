@@ -61,6 +61,72 @@ Warranty Guard is a local, server-rendered Flask + SQLite web application for ma
 - **Database migration** runs on startup. `init_db()` creates the transfers table and pending invitation index if absent. Version 1 adds `purchases.user_id` and its index. Version 2 adds the nullable UTC timestamp `purchases.deleted_at`. Existing purchases start with a null timestamp and keep their owners, document links and invitations. Legacy purchases remain unassigned. Subsequent starts preserve the Recycle Bin.
 - **Tests** use temporary database and upload paths set by `conftest.py` before the app loads.
 
+## Managing documents on Item Details (SCRUM-47)
+
+In **Documents**, choose a file and a document type, then select **Upload
+Document**. The five choices are **Receipt**, **Warranty Certificate**,
+**Invoice**, **Manual** and **Other**. A regular upload defaults to **Other**
+when the type is omitted. An empty, unknown or repeated type is rejected.
+On Add Item, saving a checked receipt attachment defaults to **Receipt**.
+Scanning alone or saving with the box unchecked creates no attachment.
+
+Startup migration v3 adds `documents.document_type` (default `Other`) and
+nullable `documents.display_name`. Existing documents, including those in the
+Recycle Bin, keep their original names and start as **Other** regardless of
+their filenames. The migration keeps the existing UTC `uploaded_at` timestamps,
+IDs, ownership, transfers and files in place. It runs once on fresh installs
+and upgrades. A missing display name falls back to `original_filename`.
+
+- **Sort** by displayed name, type or upload date in either direction.
+  Names and types ignore case. Dates use the stored UTC timestamp. Ties
+  keep ascending document ID. Item Details and `GET /items/<id>/documents`
+  accept `sort=name|type|date` and `direction=asc|desc` (ascending if omitted).
+  No sort, invalid values or duplicate parameters keep the original order
+  by ascending ID. The list endpoint returns JSON by default and an HTML
+  fragment with `format=html`.
+- **View** opens the file in a new tab. **Download** uses the original safe
+  upload name. **Edit** changes the type or display name for any document.
+  Edit only the stem, up to 120 Unicode characters. Surrounding whitespace
+  is trimmed. Empty names, path components, separators, colons and control
+  characters are rejected. The original extension stays fixed. A legacy
+  name without an extension has no suffix. Labels never change the stored
+  path, file contents, MIME type or response filename.
+- **Delete** shows the exact name. Choose **Cancel** to close the warning
+  or **Delete Document Permanently** to remove just this document. This
+  cannot be undone. The purchase and any other attachments remain. There
+  is no document bin. You can upload again after removing the last file.
+
+Only the signed-in owner of an active purchase can access its documents.
+Changes require a CSRF-protected POST. The app checks ownership again at
+write time. Transfers preserve documents and give access to the new owner.
+Moving a purchase to the Recycle Bin hides its documents and blocks changes.
+Restore preserves labels and types. Permanently deleting the purchase
+removes all remaining documents.
+
+For individual deletion, SQLite commits before file cleanup. A failed
+transaction leaves the document and file in place (HTTP 503). Cleanup uses
+only the stored filename and checks the upload directory, symbolic links
+and remaining references. An already absent file counts as removed. After a
+cleanup failure the app logs the problem and reports HTTP 500. The document
+is already gone from the list. A failed cleanup or process crash can leave
+an orphan file because SQLite and storage cannot commit together. **R07
+remains open** and there is no automatic retry.
+
+Run the focused and full checks from the repository root in PowerShell.
+Use the interpreter that matches the installed Pillow extension. Tests
+redirect database and upload paths before application initialization.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -q tests/test_document_management.py tests/test_migration.py --tb=line -rfEs
+.\.venv\Scripts\python.exe -B -m pytest -q test_smoke_skeleton.py tests --tb=line -rfEs
+node --test tests/test_receipt_scanner.js tests/test_purchase_search.js
+node --check static/js/main.js
+node --check static/js/purchase_search.js
+```
+
+On desktop and mobile, try a long name, both sort directions, keyboard
+navigation, Cancel, deleting the last document and uploading again.
+
 ## Finding purchases on the Dashboard (SCRUM-46)
 
 Search your own **product names, brands, models and retailers**. Press Enter or

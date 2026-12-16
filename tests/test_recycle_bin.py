@@ -78,7 +78,13 @@ def test_v1_upgrade_preserves_owner_receipt_and_pending_invitation(storage):
             PRAGMA user_version = 1;
         """)
     owner = database.create_user("original@example.com", "synthetic")
-    item = database.create_purchase(PURCHASE, user_id=owner, receipt=RECEIPT)
+    item = database.create_purchase(PURCHASE, user_id=owner)
+    with closing(database.get_connection()) as db, db:
+        db.execute(
+            """INSERT INTO documents (purchase_id, original_filename, stored_filename, mime_type)
+               VALUES (:purchase_id, :original_filename, :stored_filename, :mime_type)""",
+            dict(RECEIPT, purchase_id=item),
+        )
     file = storage / RECEIPT["stored_filename"]
     file.write_bytes(PDF)
     purchase = database.get_purchase(item)
@@ -97,11 +103,13 @@ def test_v1_upgrade_preserves_owner_receipt_and_pending_invitation(storage):
     database.init_db()
     assert database.list_purchases_for_user(owner) == [{**purchase, "deleted_at": None}]
     assert not database.list_deleted_purchases_for_user(owner)
-    assert database.list_documents_for_user(item, owner) == documents
+    assert database.list_documents_for_user(item, owner) == [
+        dict(doc, document_type="Other", display_name=None) for doc in documents
+    ]
     assert file.read_bytes() == PDF
     assert database.get_transfer_offer(token)["purchase_id"] == item
     with closing(database.get_connection()) as db:
-        assert database.get_schema_version(db) == 2
+        assert database.get_schema_version(db) == 3
         assert dict(db.execute("SELECT * FROM transfers").fetchone()) == invitation
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 

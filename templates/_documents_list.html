@@ -1,7 +1,35 @@
-<h2 id="documents-heading">Documents</h2>
+{% from "_document_type.html" import type_field with context %}
+
+<div class="section-heading">
+    <h2 id="documents-heading">Documents</h2>
+    {% if documents %}
+    <form method="get" action="{{ url_for('item_details', item_id=item.id) if item else request.path }}#documents-heading"
+          class="document-controls">
+        {% if not item %}<input type="hidden" name="format" value="html">{% endif %}
+        <div class="field">
+            <label for="document-sort">Sort by</label>
+            <select name="sort" id="document-sort">
+                <option value="">Default order</option>
+                {% for key, label in [('name', 'Name'), ('type', 'Type'), ('date', 'Upload date')] %}
+                <option value="{{ key }}"{% if document_sort == key %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="document-direction">Direction</label>
+            <select name="direction" id="document-direction">
+                <option value="asc">Ascending</option>
+                <option value="desc"{% if document_direction == 'desc' %} selected{% endif %}>Descending</option>
+            </select>
+        </div>
+        <button class="btn" type="submit">Sort</button>
+    </form>
+    {% endif %}
+</div>
 {% if documents %}
 <ul class="documents-items">
     {% for doc in documents %}
+    {% set name = doc.display_name or doc.original_filename %}
     <li class="document-row">
         <div class="document-info">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -9,11 +37,12 @@
                 <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h4"/>
             </svg>
             <div>
-                <bdi class="document-name">{{ doc.original_filename }}</bdi>
+                <bdi class="document-name">{{ name }}</bdi>
                 <p class="document-meta">
+                    <span class="document-type">{{ doc.document_type }}</span>
                     {% set uploaded = doc.uploaded_at | display_date(include_time=true) %}
                     {% if uploaded != "—" %}
-                    Uploaded <time datetime="{{ doc.uploaded_at }}">{{ uploaded }}</time>
+                    Uploaded <time datetime="{{ doc.uploaded_at }}">{{ uploaded }}</time> UTC
                     {% else %}
                     Upload date unavailable
                     {% endif %}
@@ -22,10 +51,54 @@
         </div>
         <div class="document-actions">
             <a href="{{ url_for('document_view.view_document', doc_id=doc.id) }}"
-               target="_blank" rel="noopener" aria-label="View {{ doc.original_filename }} in a new tab">View</a>
+               target="_blank" rel="noopener" aria-label="View {{ name }} in a new tab">View</a>
             <a href="{{ url_for('document_view.view_document', doc_id=doc.id, download=1) }}"
-               aria-label="Download {{ doc.original_filename }}">Download</a>
+               aria-label="Download {{ name }}">Download</a>
         </div>
+        {% if current_user %}
+        {% set stem, suffix = doc | document_name_parts %}
+        <details class="document-change">
+            <summary class="btn">
+                <span>Edit</span><span>Close edit</span>
+                <span class="visually-hidden">{{ name }}</span>
+            </summary>
+            <form action="{{ url_for('edit_document', purchase_id=doc.purchase_id, doc_id=doc.id) }}"
+                  method="post" class="document-controls">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="field document-label">
+                    <label for="document-name-{{ doc.id }}">Display name</label>
+                    <div class="document-stem">
+                        <input type="text" name="display_stem" id="document-name-{{ doc.id }}"
+                               value="{{ stem }}" maxlength="{{ max_stem_length }}" required
+                               aria-describedby="document-help-{{ doc.id }}">
+                        {% if suffix %}<bdi>{{ suffix }}</bdi>{% endif %}
+                    </div>
+                </div>
+                {{ type_field('document-type-' ~ doc.id, doc.document_type) }}
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+                <p class="field-help" id="document-help-{{ doc.id }}">
+                    Up to {{ max_stem_length }} characters. Downloads keep the original name
+                    <bdi>{{ doc.original_filename }}</bdi>.
+                </p>
+            </form>
+        </details>
+        <details class="document-change">
+            <summary class="btn btn-danger">
+                <span>Delete</span><span>Cancel</span>
+                <span class="visually-hidden">{{ name }}</span>
+            </summary>
+            <form action="{{ url_for('delete_document', purchase_id=doc.purchase_id, doc_id=doc.id) }}"
+                  method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p id="document-warning-{{ doc.id }}">
+                    Permanently delete <strong><bdi>{{ name }}</bdi></strong>?
+                    The purchase and its other documents will remain. This cannot be undone.
+                </p>
+                <button class="btn btn-danger" type="submit" name="confirm_document_delete" value="yes"
+                        aria-describedby="document-warning-{{ doc.id }}">Delete Document Permanently</button>
+            </form>
+        </details>
+        {% endif %}
     </li>
     {% endfor %}
 </ul>

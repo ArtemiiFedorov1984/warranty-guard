@@ -268,17 +268,18 @@ def test_existing_database_upgrades_repeatedly_without_data_loss(tmp_path, monke
     owner = database.create_user("owner@example.com", "synthetic")
     item = database.create_purchase({**SAMPLE, "name": "Existing"}, user_id=owner)
     database.create_purchase({**SAMPLE, "name": "Unassigned"})
-    database.create_document({"purchase_id": item, "original_filename": "receipt.pdf",
-                              "stored_filename": "old.pdf", "mime_type": "application/pdf"})
+    with closing(database.get_connection()) as c, c:
+        c.execute("""INSERT INTO documents (purchase_id, original_filename, stored_filename, mime_type)
+                     VALUES (?, 'receipt.pdf', 'old.pdf', 'application/pdf')""", (item,))
     expected = [dict(row, deleted_at=None) for row in database.list_purchases()]
-    documents = database.list_documents(item)
+    documents = [dict(doc, document_type="Other", display_name=None) for doc in database.list_documents(item)]
     database.init_db()
     token = database.create_transfer(item, owner)
     database.init_db()
     assert database.get_transfer_offer(token)["purchase_id"] == item
     assert (database.list_purchases(), database.list_documents(item)) == (expected, documents)
     with closing(database.get_connection()) as c:
-        assert database.get_schema_version(c) == 2
+        assert database.get_schema_version(c) == 3
         assert c.execute("PRAGMA foreign_key_check").fetchall() == []
         assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert any(row["name"] == "idx_transfers_one_pending" and row["unique"] and row["partial"]
